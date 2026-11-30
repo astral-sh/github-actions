@@ -17,14 +17,6 @@ on:
         description: "Linux x86-64 runner for preparing and publishing findings"
         type: string
         default: ubuntu-latest
-      uv-version:
-        description: "uv version used for repository setup and review scripts"
-        type: string
-        required: true
-      uv-checksum:
-        description: "SHA-256 of the Linux x86-64 uv release archive"
-        type: string
-        required: true
     outputs:
       result:
         description: "The security review result"
@@ -70,10 +62,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: ${{ inputs.uv-version }}
-          checksum: ${{ inputs.uv-checksum }}
+          version: latest-known
+          require-checksums: true
 
       - name: Set up caller repository
         if: inputs.setup-command != ''
@@ -174,10 +166,10 @@ jobs:
           sparse-checkout: pull-request-review
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: ${{ inputs.uv-version }}
-          checksum: ${{ inputs.uv-checksum }}
+          version: latest-known
+          require-checksums: true
 
       - name: "Prepare review findings"
         id: comments

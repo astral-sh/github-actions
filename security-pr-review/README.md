@@ -21,9 +21,6 @@ jobs:
   security-review:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: astral-sh/github-actions/.github/workflows/pull-request-security-review.yml@<commit-sha>
-    with:
-      uv-version: "0.13.5"
-      uv-checksum: "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f"
     secrets: inherit
     permissions:
       contents: read
@@ -37,8 +34,6 @@ The caller needs an `automations` environment with `OPENAI_API_KEY` and
 
 | Input | Required | Default | Description |
 | --- | --- | --- | --- |
-| `uv-version` | Yes | | uv release used by setup and review helpers. |
-| `uv-checksum` | Yes | | SHA-256 of the Linux x86-64 uv release archive. |
 | `threat-models` | No | `agents/references` | Threat model directory in the caller's repository. |
 | `setup-command` | No | Empty | Bash commands run at the caller workflow revision before switching to the PR head. |
 | `runner` | No | `ubuntu-latest` | Linux x86-64 runner for the review. |
