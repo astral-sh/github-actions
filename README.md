@@ -19,7 +19,7 @@ Shared GitHub Actions for Astral projects.
 - [Release smoke test](release-smoke-test/): test release artifacts in disposable containers.
 - [Upload to R2](upload-r2/): publish local files to Cloudflare R2.
 - [PR security review](security-pr-review/): review pull requests with Codex Security.
-- [PR review findings](pull-request-review/): format and publish structured review findings.
+- [PR review helpers](pull-request-review/): check out review revisions, format findings, and publish comments.
 - [Plan release signing](plan-release-signing/README.md): derive native
   verification matrices and artifact declarations from cargo-dist targets.
 - [Prepare release signing inputs](prepare-release-signing/README.md): extract
