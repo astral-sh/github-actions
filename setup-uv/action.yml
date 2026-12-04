@@ -1,0 +1,77 @@
+name: "setup-uv"
+description: "astral-sh/setup-uv via astral-sh/github-actions"
+
+inputs:
+  version:
+    description: "The uv version to install, or 'latest-known'"
+    default: latest-known
+
+  python-version:
+    description: "The Python version to set via UV_PYTHON"
+    required: false
+
+  preview:
+    description: "Enable all preview uv features"
+    default: "false"
+
+  activate-environment:
+    description: "Create and activate a virtual environment for later steps"
+    default: "false"
+
+  venv-path:
+    description: "Path to the virtual environment to activate"
+    required: false
+
+  no-project:
+    description: "Ignore the project when creating the virtual environment"
+    default: "false"
+
+  enable-cache:
+    description: "Enable GitHub Actions caching for uv (true, false, or auto)"
+    default: auto
+
+  cache-dependency-glob:
+    description: "Newline-separated glob patterns for files used in the cache key"
+    # Match the upstream default when callers omit this input.
+    default: |
+      **/*requirements*.txt
+      **/*requirements*.in
+      **/*constraints*.txt
+      **/*constraints*.in
+      **/pyproject.toml
+      **/uv.lock
+      **/*.py.lock
+
+  cache-suffix:
+    description: "Suffix to add to the cache key"
+    required: false
+
+runs:
+  using: "composite"
+  steps:
+    - name: "Configure environment"
+      shell: bash
+      env:
+        _PREVIEW: ${{ inputs.preview }}
+      run: |
+        echo "UV_LOCKED=true" >> "${GITHUB_ENV}"
+        echo "UV_SYSTEM_CERTS=true" >> "${GITHUB_ENV}"
+        echo "CLICOLOR_FORCE=true" >> "${GITHUB_ENV}"
+
+        if [[ "${_PREVIEW}" = "true" ]]; then
+          echo "UV_PREVIEW=true" >> "${GITHUB_ENV}"
+        fi
+
+    - name: "Install uv"
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: ${{ inputs.version }}
+        # Only install uv releases with a checksum bundled in the pinned action.
+        require-checksums: true
+        python-version: ${{ inputs.python-version }}
+        activate-environment: ${{ inputs.activate-environment }}
+        venv-path: ${{ inputs.venv-path }}
+        no-project: ${{ inputs.no-project }}
+        enable-cache: ${{ inputs.enable-cache }}
+        cache-dependency-glob: ${{ inputs.cache-dependency-glob }}
+        cache-suffix: ${{ inputs.cache-suffix }}
