@@ -1,0 +1,34 @@
+name: Checkout for pull request review
+description: Check out the workflow revision and fetch the snapshots needed to review the PR.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+
+    - name: Fetch review revisions
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        GIT_NO_LAZY_FETCH: "1"
+      run: |
+        fetch() {
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            fetch --no-tags --no-recurse-submodules "$@"
+        }
+
+        # The event base can differ from the first parent of the checked-out merge.
+        # Fetch both tips' ancestry so Git can find even a distant merge base.
+        fetch --filter=tree:0 origin "${BASE_SHA:?}" "${HEAD_SHA:?}"
+        merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+
+        # Fetch complete snapshots before dropping credentials. The caller still
+        # needs the workflow revision for setup before switching to the PR head.
+        roots="$(git log --no-walk --format=%T "$BASE_SHA" "$HEAD_SHA" "$merge_base" -- | sort -u)"
+        mapfile -t trees <<< "$roots"
+        fetch --no-filter origin "${trees[@]}"

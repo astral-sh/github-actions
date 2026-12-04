@@ -1,8 +1,20 @@
-# Pull request review findings
+# Pull request review helpers
 
-Shared helpers for formatting structured review findings and publishing inline
-GitHub comments. Review workflows own their prompts, output schemas, repository
-setup, and completion criteria.
+Review workflows own their prompts, output schemas, repository setup, and
+completion criteria.
+
+## Checking out review revisions
+
+Use `astral-sh/github-actions/pull-request-review/checkout@<commit-sha>` in a
+`pull_request` job with `contents: read` and the GitHub CLI installed. The
+action leaves the workflow revision checked out for setup. Once configuration
+is saved, the caller can switch to the event's head SHA.
+
+The action fetches commit ancestry for the event's base and head with
+`--filter=tree:0`, then downloads the complete trees for both tips and their
+merge base. The review can diff these revisions and read unchanged files
+without fetching more objects. Other historical file contents, branches, and
+tags may be unavailable. Git credentials are not persisted.
 
 ## Preparing findings
 
