@@ -38,6 +38,24 @@ The caller supplies package executable inventories, release approval, artifact
 transfers, and project-specific smoke tests. Use the same pinned commit for all
 actions in a release.
 
+## Pre-commit mirrors
+
+The [pre-commit mirror workflow](.github/workflows/pre-commit-mirror.yml)
+publishes one version per dispatch from `main` in `astral-sh/<package>-pre-commit`.
+Pass `package` and optionally `version`. The caller grants `contents: write` and
+`pull-requests: write`. Repository settings must allow Actions to open PRs
+and the branch rules must allow the bot to squash-merge its PR.
+
+The caller's `mirror.py` reads `MIRROR_VERSION` or discovers a new version on
+PyPI. It skips versions already mirrored and rejects multiple pending versions.
+It updates tracked files, verifies the pin and writes `version=<version>` to
+`GITHUB_OUTPUT`. Leave the changes uncommitted for `create-release-pr`.
+
+If tagging or publication fails after the merge, choose **Re-run failed jobs**
+to reuse the saved squash commit. A fresh dispatch would skip the updated pin.
+If `main` has moved or the tag points elsewhere, inspect the merged PR and
+tag before recovering the release manually.
+
 ## Releases
 
 This repository uses CalVer tags: `YYYY.MM.DD.0` for the first release on a date,

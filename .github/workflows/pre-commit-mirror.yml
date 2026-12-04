@@ -1,0 +1,121 @@
+name: Mirror a pre-commit release
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: Name of the upstream Astral repository
+        type: string
+        required: true
+      version:
+        description: Version to mirror, or empty to discover one new version on PyPI
+        type: string
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: pre-commit-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == format('astral-sh/{0}-pre-commit', inputs.package) && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      commit: ${{ steps.merge.outputs.commit }}
+      tree: ${{ steps.merge.outputs.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A queued dispatch may predate the last mirror update.
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+
+      - name: Prepare one mirror version
+        id: prepare
+        env:
+          MIRROR_VERSION: ${{ inputs.version }}
+          # Only ty refreshes GitHub Action versions in its README.
+          GITHUB_TOKEN: ${{ inputs.package == 'ty' && github.token || '' }}
+        run: uv run --no-project mirror.py
+
+      - name: Open the release pull request
+        if: steps.prepare.outputs.version != ''
+        id: pr
+        uses: $/create-release-pr
+        with:
+          version: ${{ steps.prepare.outputs.version }}
+          tag-prefix: v
+
+      - name: Squash-merge the prepared commit
+        if: steps.prepare.outputs.version != ''
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.pr.outputs.pull-request-url }}
+        run: |
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          # Require the exact PR head and get the squash SHA in the same request.
+          commit=$(gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/${PR_URL##*/}/merge" \
+            -f sha="$head" -f merge_method=squash --jq 'select(.merged) | .sha')
+          if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::No squash commit returned for $PR_URL."
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: mirror
+    if: needs.mirror.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.mirror.outputs.commit }}
+          persist-credentials: true # Push only the release tag.
+
+      - name: Verify, tag and publish the squash commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ inputs.package }}
+          VERSION: ${{ needs.mirror.outputs.version }}
+          COMMIT: ${{ needs.mirror.outputs.commit }}
+          TREE: ${{ needs.mirror.outputs.tree }}
+        run: |
+          # The mirror script verified the pin before opening the PR.
+          if [[ "$(git rev-parse HEAD)" != "$COMMIT" || "$(git rev-parse 'HEAD^{tree}')" != "$TREE" ]]; then
+            echo "::error::The merged files differ from the prepared release."
+            exit 1
+          fi
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" != "$COMMIT" ]]; then
+            echo "::error::main moved after the merge. Check before marking a release latest."
+            exit 1
+          fi
+
+          tag="v$VERSION"
+          # A retry accepts an identical tag. Git rejects changes to existing tags.
+          git push origin "HEAD:refs/tags/$tag"
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" == false ]]; then
+            echo "$tag is already published."
+            exit 0
+          fi
+          gh release create "$tag" --verify-tag --latest \
+            --title "$tag" --notes "See: https://github.com/astral-sh/$PACKAGE/releases/tag/$VERSION"
