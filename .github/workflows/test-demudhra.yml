@@ -65,6 +65,15 @@ jobs:
 
       - uses: $/demudhra
 
+      - name: Check CA bundles are nonempty after patching
+        shell: bash
+        run: |
+          test -s /etc/ssl/cert.pem
+          brew_bundle="$(brew --prefix)/etc/ca-certificates/cert.pem"
+          if [[ -f "$brew_bundle" ]]; then
+            test -s "$brew_bundle"
+          fi
+
       # Apple's curl and Git use the system CA bundle patched by the action.
       - name: Check curl rejects the test certificates
         shell: bash

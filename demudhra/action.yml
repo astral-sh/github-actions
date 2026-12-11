@@ -33,7 +33,11 @@ runs:
           !skip
         ' /etc/ssl/cert.pem > "$tmp"
         grep -q '^-----BEGIN CERTIFICATE-----' "$tmp"
-        sudo install -C -m 0644 -o root -g wheel "$tmp" /etc/ssl/cert.pem
+        # macOS install -C can clear the bundle's compression flag even when the
+        # contents match, leaving the file empty. Skip install on identical files.
+        if ! cmp -s "$tmp" /etc/ssl/cert.pem; then
+          sudo install -m 0644 -o root -g wheel "$tmp" /etc/ssl/cert.pem
+        fi
 
         if ! command -v brew >/dev/null; then
           exit 0
@@ -53,7 +57,9 @@ runs:
           }
         ' "$brew_bundle" "${subjects[@]}" > "$tmp"
         grep -q '^-----BEGIN CERTIFICATE-----' "$tmp"
-        install -C -m 0644 "$tmp" "$brew_bundle"
+        if ! cmp -s "$tmp" "$brew_bundle"; then
+          install -m 0644 "$tmp" "$brew_bundle"
+        fi
 
     - name: "Deny affected certificates in the macOS System keychain"
       if: runner.os == 'macOS'
