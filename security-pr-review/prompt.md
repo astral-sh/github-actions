@@ -35,7 +35,7 @@ owner/repository#number form, using the actual repository owner and name. This p
 cross-repository closing keywords and lets GitHub render the references as links. Do not use bare
 numbers, repository-name shorthand, Markdown link syntax, or backticks around references.
 
-For every potential finding, explicitly check whether the same defect is already exploitable on
+For every potential finding, explicitly check whether the same defect is already present on
 the caller's `main` branch. If the pull request targets `main`, use `base_tip`. Otherwise, use
 `gh api` to resolve the tip of `main` in the caller's repository and inspect the relevant files at
 that commit. Compare the head with both `main` and the merge base to establish what the pull
@@ -48,8 +48,8 @@ Check whether the pull request breaks an invariant, requires a stronger assumpti
 one outside its original scope.
 
 Trace what an attacker with the same capabilities can achieve on each revision. Check other inputs
-and callers on `main`. Report a latent defect if the pull request makes it exploitable for the
-first time, even if the faulty code is unchanged. If the attacker can already exploit the same
+and callers on `main`. Report a latent defect if the pull request makes it reachable for the
+first time, even if the faulty code is unchanged. If the attacker can already exercise the same
 defect on `main` with the same impact, skip additional ways to trigger it. Omit the finding if
 you cannot establish what the pull request newly enables.
 
