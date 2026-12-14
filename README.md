@@ -33,6 +33,8 @@ Shared GitHub Actions for Astral projects.
   signatures on native runners.
 - [Verify packaged binaries](verify-binaries/README.md): use the same native
   checks with a project's own archive adapter.
+- [Setup uv](setup-uv/README.md): wraps `astral-sh/setup-uv` with some org-wide
+  defaults.
 
 The caller supplies package executable inventories, release approval, artifact
 transfers, and project-specific smoke tests. Use the same pinned commit for all

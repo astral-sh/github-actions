@@ -35,10 +35,8 @@ jobs:
         run: echo "RUSTUP_TOOLCHAIN=${{ matrix.rust }}" >> "$GITHUB_ENV"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        uses: $/setup-uv
         with:
-          version: latest-known
-          require-checksums: true
           enable-cache: false
 
       - name: Test lifecycle
