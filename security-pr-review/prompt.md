@@ -35,14 +35,34 @@ owner/repository#number form, using the actual repository owner and name. This p
 cross-repository closing keywords and lets GitHub render the references as links. Do not use bare
 numbers, repository-name shorthand, Markdown link syntax, or backticks around references.
 
+For every potential finding, explicitly check whether the same defect is already present on
+the caller's `main` branch. If the pull request targets `main`, use `base_tip`. Otherwise, use
+`gh api` to resolve the tip of `main` in the caller's repository and inspect the relevant files at
+that commit. Compare the head with both `main` and the merge base to establish what the pull
+request introduces.
+
+Use the saved threat models and the code, tests, and documented contracts on `main` to identify
+the assumptions and invariants the affected paths rely on, including implicit ones. Skip scenarios
+that require violating those assumptions unless the threat model allows the attacker to do so.
+Check whether the pull request breaks an invariant, requires a stronger assumption, or applies
+one outside its original scope.
+
+Trace what an attacker with the same capabilities can achieve on each revision. Check other inputs
+and callers on `main`. Report a latent defect if the pull request makes it reachable for the
+first time, even if the faulty code is unchanged. If the attacker can already exercise the same
+defect on `main` with the same impact, skip additional ways to trigger it. Omit the finding if
+you cannot establish what the pull request newly enables.
+
 Complete finding discovery and attack-path analysis, then translate the reportable findings into
 the review schema. Report only actionable security regressions introduced by this pull request. Do
-not report pre-existing problems, speculative concerns, or style nits. Before reporting a finding,
-inspect `.pull-request-review-comments.json` for existing inline review comments, including comments
-on earlier commits and outdated diff
-positions. Do not repeat a defect already identified in an existing comment, even if its wording,
-line number, or commit differs. Use the authenticated `gh` CLI for linked issues, earlier reviews,
-and other context that is not available locally.
+not report speculative concerns or style nits. Before reporting a finding, inspect
+`.pull-request-review-comments.json` for existing inline review comments, including comments on
+earlier commits and outdated diff positions. Do not repeat a defect already identified in an
+existing comment, even if its wording, line number, or commit differs. Use the authenticated `gh`
+CLI for linked issues, earlier reviews, and other context that is not available locally.
+
+In each finding, include evidence showing what prevents the attack or limits its impact on
+`main` and how the pull request changes that.
 
 For each finding, provide a concise title without a priority prefix, a clear one-paragraph
 explanation of the defect and its impact, and a priority from 0 (highest) to 3 (lowest). Map
