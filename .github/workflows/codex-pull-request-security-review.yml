@@ -2,6 +2,11 @@
 # workflow outside that policy, including all steps before and after Codex.
 on:
   workflow_call:
+    secrets:
+      OPENAI_IDENTITY_PROVIDER_ID:
+        required: true
+      OPENAI_SERVICE_ACCOUNT_ID:
+        required: true
     inputs:
       use-depot:
         type: boolean
