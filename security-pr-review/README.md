@@ -57,18 +57,13 @@ the prepared GitHub comment payloads.
 
 ## Workload identity and publishing
 
-Authorize the exact reviewer revision on the OpenAI mapping. Match the
-`astral-sh/security-automations` audience, caller CI workflow, repository
-and owner IDs, `pull_request` event and `security-automations` environment.
-Match `job_workflow_sha` to the full commit SHA and `job_workflow_ref` to
-the corresponding pinned workflow.
+The OpenAI provider checks the `astral-sh/security-automations` audience.
+The mapping checks the repository owner ID, the caller repository's ID and
+full name, and the `security-automations` environment. Any job that can get
+a matching OIDC token can use this project. Updating the workflow SHA requires
+no OpenAI changes.
 
-```text
-astral-sh/github-actions/.github/workflows/codex-pull-request-security-review.yml@<commit-sha>
-```
-
-Keep the reviewer outside the token service policy. Both jobs can request
-OIDC tokens, so each service must check the identity of its own workflow.
+Keep the nested Codex workflow outside the GitHub token service policy.
 
 The publishing job obtains a `pull_requests: write` token from the caller's token
 service. Astral's secure token service supports cross-repository reusable
