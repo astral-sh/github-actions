@@ -22,3 +22,11 @@ mv "$RUNNER_TEMP/marketplace.json" "$marketplace"
 CODEX_HOME="$codex_home" "$codex" plugin marketplace add "$plugin"
 CODEX_HOME="$codex_home" "$codex" plugin add \
   codex-security@openai-curated-ci
+
+# codex-action supplies the proxy name and URL. Add the Daybreak capability
+# after plugin setup because `codex plugin` rejects an incomplete provider.
+cat >> "$codex_home/config.toml" <<'TOML'
+
+[model_providers.codex-action-responses-proxy.capabilities]
+cyber_access_programs = true
+TOML
