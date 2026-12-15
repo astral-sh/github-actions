@@ -13,15 +13,19 @@ and publishing findings use the shared [pull request review helpers](../pull-req
 
 ## Usage
 
-Pin the workflow to a full commit SHA. Restrict the caller to same-repository
-pull requests: caller setup commands run before the Codex sandbox starts.
+Pin the workflow to a full commit SHA and restrict the caller to same-repository
+pull requests. The [Codex job](../.github/workflows/codex-pull-request-security-review.yml)
+checks the event and head repository again before it can request an OIDC token.
+Setup uses the caller's default branch, including for stacked pull requests.
+The review itself runs on the PR head.
 
 ```yaml
 jobs:
   security-review:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: astral-sh/github-actions/.github/workflows/pull-request-security-review.yml@<commit-sha>
-    secrets: inherit
+    with:
+      setup: uv-sync-dev
     permissions:
       contents: read
       issues: read
@@ -29,20 +33,42 @@ jobs:
       id-token: write
 ```
 
-The caller needs an `automations` environment with `OPENAI_API_KEY` and
-`STS_API_URL` secrets, and threat models in `agents/references/` by default.
+Configure secrets directly on the two job environments in the caller repository.
+The caller does not need to forward secrets.
+
+- `security-automations` supplies `OPENAI_IDENTITY_PROVIDER_ID` and
+  `OPENAI_SERVICE_ACCOUNT_ID` for GitHub OIDC. The reviewer uses GPT-6.3 Astra
+  with the project's [default Daybreak program](https://developers.openai.com/api/docs/guides/daybreak).
+  There is no API key fallback.
+- `automations` supplies `STS_API_URL` for publishing comments.
+
+The environment limits who can authenticate to OpenAI. The workflow still
+uploads the Codex session and posts findings to the PR. Treat logs, sessions
+and comments on public repositories as public.
 
 | Input | Required | Default | Description |
 | --- | --- | --- | --- |
 | `threat-models` | No | `agents/references` | Threat model directory in the caller's repository. |
-| `setup-command` | No | Empty | Bash commands run at the caller workflow revision before switching to the PR head. |
-| `runner` | No | `ubuntu-latest` | Linux x86-64 runner for the review. |
-| `helper-runner` | No | `ubuntu-latest` | Runner for preparing and publishing findings. |
+| `setup` | No | Empty | `uv-sync-dev` installs locked development tools. `uv-sync-workspace` installs all workspace packages from the frozen lockfile. |
+| `use-depot` | No | `false` | Use Depot for review and Astral's larger GitHub runners for the helper jobs. |
 
 The `result` output contains the structured review. The `comments` output contains
 the prepared GitHub comment payloads.
 
-## Publishing integration
+## Workload identity and publishing
+
+Authorize the exact reviewer revision on the OpenAI mapping. Match the
+`astral-sh/security-automations` audience, caller CI workflow, repository
+and owner IDs, `pull_request` event and `security-automations` environment.
+Match `job_workflow_sha` to the full commit SHA and `job_workflow_ref` to
+the corresponding pinned workflow.
+
+```text
+astral-sh/github-actions/.github/workflows/codex-pull-request-security-review.yml@<commit-sha>
+```
+
+Keep the reviewer outside the token service policy. Both jobs can request
+OIDC tokens, so each service must check the identity of its own workflow.
 
 The publishing job obtains a `pull_requests: write` token from the caller's token
 service. Astral's secure token service supports cross-repository reusable

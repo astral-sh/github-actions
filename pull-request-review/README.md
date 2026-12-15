@@ -7,8 +7,9 @@ completion criteria.
 
 Use `astral-sh/github-actions/pull-request-review/checkout@<commit-sha>` in a
 `pull_request` job with `contents: read` and the GitHub CLI installed. The
-action leaves the workflow revision checked out for setup. Once configuration
-is saved, the caller can switch to the event's head SHA.
+action leaves the workflow revision checked out by default. For privileged
+setup, pass a trusted revision in `ref`, such as the caller's default branch.
+Once configuration is saved, the caller can switch to the event's head SHA.
 
 The action fetches commit ancestry for the event's base and head with
 `--filter=tree:0`, then downloads the complete trees for both tips and their
