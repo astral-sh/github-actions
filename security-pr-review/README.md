@@ -24,6 +24,10 @@ jobs:
   security-review:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: astral-sh/github-actions/.github/workflows/pull-request-security-review.yml@<commit-sha>
+    secrets:
+      OPENAI_IDENTITY_PROVIDER_ID: ${{ secrets.OPENAI_IDENTITY_PROVIDER_ID }}
+      OPENAI_SERVICE_ACCOUNT_ID: ${{ secrets.OPENAI_SERVICE_ACCOUNT_ID }}
+      STS_API_URL: ${{ secrets.STS_API_URL }}
     with:
       setup: uv-sync-dev
     permissions:
@@ -33,8 +37,9 @@ jobs:
       id-token: write
 ```
 
-Configure secrets directly on the two job environments in the caller repository.
-The caller does not need to forward secrets.
+Configure the secrets on the two job environments in the caller repository.
+Pass all three names as shown above, [even when the secrets exist only in an environment](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow).
+The shared workflow forwards only the two OpenAI IDs to the nested reviewer.
 
 - `security-automations` supplies `OPENAI_IDENTITY_PROVIDER_ID` and
   `OPENAI_SERVICE_ACCOUNT_ID` for GitHub OIDC. The reviewer uses GPT-6.3 Astra
