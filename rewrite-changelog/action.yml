@@ -5,8 +5,11 @@ inputs:
   prompt-file:
     description: Path to project-specific changelog guidance to append, relative to the workspace root.
     required: false
-  openai-api-key:
-    description: OpenAI API key for the Codex rewrite.
+  identity-provider-id:
+    description: OpenAI workload identity provider for GitHub OIDC.
+    required: true
+  service-account-id:
+    description: OpenAI service account for the Codex rewrite.
     required: true
   model:
     description: Codex model to use for the rewrite.
@@ -20,7 +23,7 @@ inputs:
     description: Version of the Codex CLI and Responses API proxy to install.
     required: false
     # renovate: datasource=npm depName=@openai/codex
-    default: "0.170.0"
+    default: "0.172.0"
 
 runs:
   using: composite
@@ -33,11 +36,6 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         PROJECT_PROMPT_FILE: ${{ inputs.prompt-file }}
       run: |
-        if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-          echo "::error::rewrite-changelog must run in a job without id-token: write. Move the token exchange and push to a separate job."
-          exit 1
-        fi
-
         if [[ -n "$PROJECT_PROMPT_FILE" && ! -f "$GITHUB_WORKSPACE/$PROJECT_PROMPT_FILE" ]]; then
           echo "::error::The project changelog prompt file does not exist."
           exit 1
@@ -63,10 +61,13 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
     - name: Rewrite changelog
-      uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+      uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
       with:
-        openai-api-key: ${{ inputs.openai-api-key }}
         codex-version: ${{ inputs.codex-version }}
+        github-oidc: "true"
+        oidc-audience: https://api.openai.com/v1
+        identity-provider-id: ${{ inputs.identity-provider-id }}
+        service-account-id: ${{ inputs.service-account-id }}
         model: ${{ inputs.model }}
         effort: ${{ inputs.effort }}
         permission-profile: ":read-only"
