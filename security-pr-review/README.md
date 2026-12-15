@@ -57,11 +57,17 @@ the prepared GitHub comment payloads.
 
 ## Workload identity and publishing
 
+Astral manages enrollment through the `openai_security_automations` repository
+property. It defaults to false and requires organization-level permission to
+change. The general `openai_automations` property does not grant security
+review access.
+
 The OpenAI provider checks the `astral-sh/security-automations` audience.
-The mapping checks the repository owner ID, the caller repository's ID and
-full name, and the `security-automations` environment. Any job that can get
-a matching OIDC token can use this project. Updating the workflow SHA requires
-no OpenAI changes.
+The mapping requires Astral's `repository_owner_id`, the `security-automations`
+environment, and the [GitHub OIDC claim](https://docs.github.com/en/actions/reference/security/oidc#including-repository-custom-properties-in-oidc-tokens)
+`repo_property_openai_security_automations` set to the string `"true"`.
+Any job that can obtain a matching token can use the project. Updating the
+workflow SHA requires no change to the OpenAI mapping.
 
 Keep the nested Codex workflow outside the GitHub token service policy.
 
