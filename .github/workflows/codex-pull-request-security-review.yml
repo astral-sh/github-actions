@@ -125,6 +125,10 @@ jobs:
         id: review
         uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114 # v1.15
         env:
+          # Codex 0.172 omits access_programs without local auth. The proxy uses OIDC.
+          # TODO: Remove this public placeholder and the capability override in
+          # install-codex-security.sh once codex-action supports Daybreak over OIDC.
+          CODEX_API_KEY: "oidc-proxy-placeholder"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TMPDIR: ${{ runner.temp }}/codex-security
         with:
@@ -136,6 +140,7 @@ jobs:
           codex-home: "${{ env.REVIEW_CONFIG }}/codex"
           model: gpt-6.3-astra
           effort: xhigh
+          codex-args: '["--cyber-access-program", "daybreak_blue"]'
           permission-profile: "pull-request-review"
           safety-strategy: drop-sudo
           allow-bot-users: "astral-automations-bot[bot],renovate[bot]"

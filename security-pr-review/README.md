@@ -42,9 +42,9 @@ Pass all three names as shown above, [even when the secrets exist only in an env
 The shared workflow forwards only the two OpenAI IDs to the nested reviewer.
 
 - `security-automations` supplies `OPENAI_IDENTITY_PROVIDER_ID` and
-  `OPENAI_SERVICE_ACCOUNT_ID` for GitHub OIDC. The reviewer uses GPT-6.3 Astra
-  with the project's [default Daybreak program](https://developers.openai.com/api/docs/guides/daybreak).
-  There is no API key fallback.
+  `OPENAI_SERVICE_ACCOUNT_ID` for GitHub OIDC. The reviewer explicitly requests
+  [Daybreak Blue](https://developers.openai.com/api/docs/guides/daybreak) for
+  GPT-6.3 Astra. The project must have access. There is no API key fallback.
 - `automations` supplies `STS_API_URL` for publishing comments.
 
 The environment limits who can authenticate to OpenAI. The workflow still
