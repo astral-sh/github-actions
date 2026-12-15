@@ -1,0 +1,32 @@
+name: Test pull request review checkout
+
+on:
+  pull_request:
+    paths:
+      - pull-request-review/checkout/**
+      - .github/workflows/test-pull-request-review-checkout.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: $/pull-request-review/checkout
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Verify setup revision and review snapshots
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GIT_NO_LAZY_FETCH: "1"
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          merge_base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          for revision in "$BASE_SHA" "$HEAD_SHA" "$merge_base"; do
+            git archive "$revision" > /dev/null
+          done
+          git checkout --detach "$HEAD_SHA"

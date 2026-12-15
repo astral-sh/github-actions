@@ -13,6 +13,9 @@ runs:
       with:
         ref: ${{ inputs.ref }}
         fetch-depth: 1
+        # Start with a partial clone. Converting a shallow checkout during
+        # the filtered --unshallow fetch below can crash git pack-objects.
+        filter: blob:none
         persist-credentials: false
 
     - name: Fetch review revisions
