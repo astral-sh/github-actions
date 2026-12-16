@@ -6,9 +6,13 @@ replacement for its newest changelog section. The action checks the version and
 date, applies the replacement, and commits any change as `Rewrite changelog`
 using the caller's Git identity.
 
-Use an Ubuntu runner with Bash, Git, and uv. Check out the caller repository with
-full history at the workspace root, including any submodules that the prompt
-needs to inspect. Set `persist-credentials: false` on the checkout.
+Use an Ubuntu runner with Bash, Git, uv, Node.js, and npm on `PATH`. Codex Action
+skips `actions/setup-node` in OIDC jobs. We recommend Node.js 24 for the required
+`--disable-sigusr1` flag and `process.execve()` support.
+
+Check out the caller repository with full history at the workspace root,
+including any submodules that the prompt needs to inspect. Set
+`persist-credentials: false` on the checkout.
 
 Run the rewrite in a dedicated reusable workflow with the `automations`
 environment, read-only repository access and `id-token: write` for OpenAI.
