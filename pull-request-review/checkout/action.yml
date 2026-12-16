@@ -43,4 +43,5 @@ runs:
         # Fetch complete snapshots without switching away from the trusted setup files.
         roots="$(git log --no-walk --format=%T "$BASE_SHA" "$HEAD_SHA" "$merge_base" -- | sort -u)"
         mapfile -t trees <<< "$roots"
-        fetch --no-filter origin "${trees[@]}"
+        # Skip negotiation so the server can't base deltas on objects omitted by tree:0.
+        fetch --refetch --no-filter origin "${trees[@]}"
