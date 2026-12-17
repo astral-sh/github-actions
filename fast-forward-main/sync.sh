@@ -20,13 +20,13 @@ destination_token=$DESTINATION_TOKEN
 unset DESTINATION_TOKEN GH_TOKEN GITHUB_TOKEN
 
 # Use a fresh repository and disable inherited configuration, credentials, and
-# object stores. The public clone must succeed without the mirror token.
+# object stores. The public clone must succeed without the destination token.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=0
 export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false
 unset GIT_CONFIG_PARAMETERS GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE
 unset GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 
-temp_directory=$(mktemp -d "$RUNNER_TEMP/security-mirror.XXXXXXXX")
+temp_directory=$(mktemp -d "$RUNNER_TEMP/fast-forward-main.XXXXXXXX")
 trap 'rm -rf -- "$temp_directory"' EXIT
 sync_repository="$temp_directory/source.git"
 source_url="https://github.com/$SOURCE_REPOSITORY.git"

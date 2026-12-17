@@ -1,23 +1,26 @@
-# Sync a security mirror
+# Fast-forward main
 
-Fast-forward a GitHub security mirror's existing `main` branch to a commit on
-the public source repository's `main`. This composite action runs on Linux and
-requires Bash, Git, and the GitHub CLI.
+Advance an existing `main` branch in a downstream repository to a specific
+commit on the public source's `main`. For a GitHub fork that should follow
+its upstream at the time of the run, use [sync-fork](../sync-fork/).
 
-The action builds a temporary bare clone from public `main` and uses a scoped
-token to read and update the mirror's `main` ref. It checks both commits against
-public history before it pushes. If the mirror already contains the requested
-commit, the action succeeds without pushing. A missing or divergent mirror ref
-fails the job. The push requires the mirror ref to still point to the validated
-commit. The action suppresses destination Git diagnostics to avoid
-exposing private refs in workflow logs.
+This action requires Linux, Bash, Git, and the GitHub CLI. It clones public
+`main` anonymously into a temporary bare repository and uses the scoped token
+to read only the destination's `main` ref. It checks both commits against
+public history and skips the push if the destination already contains the
+requested commit. A missing or divergent destination branch fails the job.
+
+The action checks that the update is a fast-forward and uses an explicit Git
+lease to prevent overwriting a concurrent update or recreating a deleted
+branch. It suppresses destination Git diagnostics to keep private refs out of
+workflow logs.
 
 | Input | Required | Default | Description |
 | --- | --- | --- | --- |
 | `source-repository` | No | `github.repository` | Public GitHub repository in `owner/name` form. |
 | `source-sha` | No | `github.sha` | Full lowercase commit SHA on public `main`. |
-| `destination-repository` | Yes | | GitHub security mirror in `owner/name` form with an existing `main`. |
-| `token` | Yes | | GitHub App installation token scoped to the mirror. Request `contents: write` and `workflows: write` to sync changes that touch workflow files. |
+| `destination-repository` | Yes | | Downstream repository in `owner/name` form with an existing `main`. |
+| `token` | Yes | | GitHub App installation token scoped to the destination. Request `contents: write` and `workflows: write` to sync changes that touch workflow files. |
 
 The caller controls triggers, job permissions, and token issuance. This
 example uses the existing [token service](../simple-token-service/) and runs
@@ -58,8 +61,8 @@ jobs:
             contents: write
             workflows: write
 
-      - uses: astral-sh/github-actions/sync-security-mirror@<commit-sha>
+      - uses: astral-sh/github-actions/fast-forward-main@<commit-sha>
         with:
-          destination-repository: astral-sh/ruff-security
+          destination-repository: ${{ steps.token.outputs.repository }}
           token: ${{ steps.token.outputs.token }}
 ```

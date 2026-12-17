@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).with_name("sync.sh").resolve()
 MAIN = "refs/heads/main"
 
 
-class SyncSecurityMirrorTests(unittest.TestCase):
+class FastForwardMainTests(unittest.TestCase):
     def setUp(self):
         temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
@@ -36,7 +36,7 @@ class SyncSecurityMirrorTests(unittest.TestCase):
         self.git("-C", str(self.destination), "update-ref", MAIN, self.base)
 
         # Route the action's fixed GitHub URLs to local Git fixtures. Check that
-        # the mirror token is visible only to destination remote commands.
+        # the destination token is visible only to destination remote commands.
         git_shim = self.directory / "git"
         git_shim.write_text(
             """#!/usr/bin/env python3
@@ -50,7 +50,7 @@ for index, argument in enumerate(arguments):
         assert "GH_TOKEN" not in os.environ
         assert "DESTINATION_TOKEN" not in os.environ
         arguments[index] = os.environ["TEST_SOURCE_URL"]
-    elif argument == "https://github.com/example/mirror.git":
+    elif argument == "https://github.com/example/destination.git":
         assert os.environ["GH_TOKEN"] == "test-installation-token"
         assert "DESTINATION_TOKEN" not in os.environ
         if "push" in arguments and "TEST_RACE_SHA" in os.environ:
@@ -76,7 +76,7 @@ os.execv(git, [git, *arguments])
             "TEST_DESTINATION": str(self.destination),
             "TEST_DESTINATION_URL": self.destination.as_uri(),
             "SOURCE_REPOSITORY": "example/source",
-            "DESTINATION_REPOSITORY": "example/mirror",
+            "DESTINATION_REPOSITORY": "example/destination",
             "DESTINATION_TOKEN": "test-installation-token",
             "GH_TOKEN": "inherited-token",
         }
@@ -93,21 +93,21 @@ os.execv(git, [git, *arguments])
             capture_output=True,
             text=True,
         )
-        self.assertEqual(list(self.directory.glob("security-mirror.*")), [])
+        self.assertEqual(list(self.directory.glob("fast-forward-main.*")), [])
         return result
 
-    def mirror_main(self):
+    def destination_main(self):
         return self.git("-C", str(self.destination), "rev-parse", MAIN)
 
     def test_fast_forward_and_retry(self):
         result = self.sync(self.public_commit)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.mirror_main(), self.public_commit)
+        self.assertEqual(self.destination_main(), self.public_commit)
 
         result = self.sync(self.base)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("already contains", result.stdout)
-        self.assertEqual(self.mirror_main(), self.public_commit)
+        self.assertEqual(self.destination_main(), self.public_commit)
 
     def test_rejects_commit_outside_public_main(self):
         self.git("-C", str(self.source), "switch", "-c", "experimental", self.base)
@@ -117,7 +117,7 @@ os.execv(git, [git, *arguments])
         result = self.sync(other_commit)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("requested commit is not on public main", result.stderr)
-        self.assertEqual(self.mirror_main(), self.base)
+        self.assertEqual(self.destination_main(), self.base)
 
     def test_refuses_to_push_over_private_history(self):
         tree = self.git("-C", str(self.destination), "rev-parse", f"{self.base}^{{tree}}")
@@ -130,9 +130,9 @@ os.execv(git, [git, *arguments])
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Destination main is not on public main", result.stderr)
         self.assertNotIn(private_commit, result.stdout + result.stderr)
-        self.assertEqual(self.mirror_main(), private_commit)
+        self.assertEqual(self.destination_main(), private_commit)
 
-    def test_refuses_to_rewind_if_mirror_advances_during_sync(self):
+    def test_refuses_to_rewind_if_destination_advances_during_sync(self):
         self.git("-C", str(self.source), "commit", "--quiet", "--allow-empty", "-m", "Later")
         later_commit = self.git("-C", str(self.source), "rev-parse", "HEAD")
         self.git("-C", str(self.source), "push", "--quiet", str(self.destination), "HEAD:refs/heads/later")
@@ -141,10 +141,9 @@ os.execv(git, [git, *arguments])
         result = self.sync(self.public_commit)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Could not fast-forward", result.stderr)
-        self.assertEqual(self.mirror_main(), later_commit)
+        self.assertEqual(self.destination_main(), later_commit)
 
-
-    def test_refuses_to_recreate_mirror_main_if_deleted_during_sync(self):
+    def test_refuses_to_recreate_destination_main_if_deleted_during_sync(self):
         self.action_env["TEST_RACE_SHA"] = ""
 
         result = self.sync(self.public_commit)

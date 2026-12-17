@@ -1,5 +1,5 @@
-name: Sync a security mirror
-description: Fast-forward a GitHub security mirror's main branch to a commit from public main.
+name: Fast-forward main
+description: Fast-forward a destination repository's main branch to a commit from public main.
 
 inputs:
   source-repository:
@@ -9,7 +9,7 @@ inputs:
     description: Full commit SHA on the source repository's main branch.
     default: ${{ github.sha }}
   destination-repository:
-    description: Security mirror repository in owner/name form.
+    description: Destination repository in owner/name form.
     required: true
   token:
     description: GitHub App installation token scoped to the destination repository.
@@ -18,7 +18,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Fast-forward security mirror
+    - name: Fast-forward main
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
