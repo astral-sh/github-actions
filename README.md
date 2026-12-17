@@ -44,10 +44,6 @@ This repository uses `YYYY.M.N` CalVer tags without a `v` prefix or leading
 zeros. Release numbers start at zero each UTC month, so the first release
 of January 2027 is `2027.1.0`.
 
-If the month already has four-part tags, automatic numbering continues past
-the last day used in those tags. For example, if the latest tag is
-`2026.12.16.0`, the next two releases are `2026.12.17` and `2026.12.18`.
-
 Pin every action in a caller's release workflow to the same full commit SHA.
 Include the three-part tag in a comment after the SHA so Renovate can track
 updates. When migrating an older four-part pin, update both the SHA and the
