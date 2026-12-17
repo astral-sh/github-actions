@@ -16,23 +16,6 @@ import tomllib
 from pathlib import Path
 
 CALVER = re.compile(r"[1-9][0-9]{3}\.(?:[1-9]|1[0-2])\.(0|[1-9][0-9]*)")
-LEGACY_CALVER = re.compile(r"([0-9]{4})\.([0-9]{2})\.([0-9]{2})\.(?:0|[1-9][0-9]*)")
-
-
-def next_generation(tags: list[str]) -> int:
-    """Pick the next release number from a single UTC month's tags."""
-    latest = -1
-    for tag in tags:
-        if match := CALVER.fullmatch(tag):
-            latest = max(latest, int(match[1]))
-        elif match := LEGACY_CALVER.fullmatch(tag):
-            # The new third component must sort after every legacy day in this month.
-            try:
-                date = datetime.date(*map(int, match.groups()))
-            except ValueError:
-                continue
-            latest = max(latest, date.day)
-    return latest + 1
 
 
 def main() -> None:
@@ -52,13 +35,17 @@ def main() -> None:
         now = datetime.datetime.now(datetime.UTC)
         year_month = f"{now.year}.{now.month}"
         tags = subprocess.run(
-            # Four-part tags used a zero-padded month.
-            ["git", "tag", "--list", f"{year_month}.*", f"{now:%Y.%m}.*.*"],
+            ["git", "tag", "--list", f"{year_month}.*"],
             stdout=subprocess.PIPE,
             text=True,
             check=True,
         )
-        args.version = f"{year_month}.{next_generation(tags.stdout.splitlines())}"
+        generations = (
+            int(match[1])
+            for tag in tags.stdout.splitlines()
+            if (match := CALVER.fullmatch(tag))
+        )
+        args.version = f"{year_month}.{max(generations, default=-1) + 1}"
 
     if args.action == "validate":
         with Path("pyproject.toml").open("rb") as file:
