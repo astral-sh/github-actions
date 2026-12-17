@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional YYYY.MM.DD.N; defaults to the version from the merged preparation PR"
+        description: "Optional YYYY.M.N (defaults to the version from the merged preparation PR)"
         required: false
         type: string
 
