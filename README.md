@@ -40,14 +40,23 @@ actions in a release.
 
 ## Releases
 
-This repository uses CalVer tags: `YYYY.MM.DD.0` for the first release on a date,
-then `YYYY.MM.DD.1`, `YYYY.MM.DD.2`, etc. There is no `v` prefix. Use the
-same tag's full commit SHA for every action in a caller's release workflow.
+This repository uses `YYYY.M.N` CalVer tags without a `v` prefix or leading
+zeros. Release numbers start at zero each UTC month, so the first release
+of January 2027 is `2027.1.0`.
+
+If the month already has four-part tags, automatic numbering continues past
+the last day used in those tags. For example, if the latest tag is
+`2026.12.16.0`, the next two releases are `2026.12.17` and `2026.12.18`.
+
+Pin every action in a caller's release workflow to the same full commit SHA.
+Include the three-part tag in a comment after the SHA so Renovate can track
+updates. When migrating an older four-part pin, update both the SHA and the
+comment to match a new release.
 
 To release:
 
 1. Run **Prepare release** on the default branch. Leave `version` blank to use
-   today's UTC date and the next available generation, or enter `YYYY.MM.DD.N`.
+   the next release number for the current UTC month, or enter `YYYY.M.N`.
    It opens or updates `release/<version>` using `create-release-pr`.
 2. Review and merge that PR.
 3. Run **Release** on the default branch. Leave `version` blank to release

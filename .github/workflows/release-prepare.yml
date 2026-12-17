@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional YYYY.MM.DD.N; defaults to today's UTC date and next available generation"
+        description: "Optional YYYY.M.N (defaults to the next release in the current UTC month)"
         required: false
         type: string
 
