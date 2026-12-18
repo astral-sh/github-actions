@@ -1,0 +1,33 @@
+name: Sync fork
+description: Sync a GitHub fork's main branch with its upstream repository.
+
+inputs:
+  destination-repository:
+    description: GitHub fork in owner/name form.
+    required: true
+  token:
+    description: GitHub App installation token scoped to the fork.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Sync main with upstream
+      shell: bash
+      env:
+        DESTINATION_REPOSITORY: ${{ inputs.destination-repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        if [[ ! "$DESTINATION_REPOSITORY" =~ ^[a-zA-Z0-9-]+/[a-zA-Z0-9._-]+$ ||
+              "$DESTINATION_REPOSITORY" == */. || "$DESTINATION_REPOSITORY" == */.. ]]; then
+          echo "::error::Expected a fork in owner/name form."
+          exit 1
+        fi
+        if [[ -z "$GH_TOKEN" ]]; then
+          echo "::error::Expected a scoped fork token."
+          exit 1
+        fi
+
+        gh api --hostname github.com --method POST \
+          "repos/$DESTINATION_REPOSITORY/merge-upstream" \
+          --field branch=main

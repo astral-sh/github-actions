@@ -4,6 +4,9 @@ Shared GitHub Actions for Astral projects.
 
 - [Simple token service](simple-token-service/): exchange GitHub Actions OIDC tokens
   for scoped GitHub App installation tokens.
+- [Fast-forward main](fast-forward-main/): advance a downstream repository's
+  main branch to a specific commit from public main.
+- [Sync fork](sync-fork/): sync a GitHub fork's main branch with its upstream.
 - [Key-value store](key-value-store/): share workflow state within a GitHub Actions
   OIDC namespace.
 - [AI policy](ai-policy/): post the AI policy reminder and optionally close an
