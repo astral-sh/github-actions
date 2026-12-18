@@ -68,7 +68,7 @@ def metadata(version):
     }, separators=(",", ":")) + "\n"
 
 
-class PublishReleaseMetadataTest(unittest.TestCase):
+class PublishVersionsTest(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

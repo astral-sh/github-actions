@@ -1,10 +1,10 @@
-name: Test release metadata publishing
+name: Test versions publishing
 
 on:
   pull_request:
     paths:
-      - publish-release-metadata/**
-      - .github/workflows/test-publish-release-metadata.yml
+      - publish-versions/**
+      - .github/workflows/test-publish-versions.yml
   workflow_dispatch:
 
 permissions:
@@ -18,4 +18,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 -B -m unittest discover -s publish-release-metadata
+      - run: python3 -B -m unittest discover -s publish-versions

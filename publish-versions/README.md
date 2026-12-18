@@ -1,4 +1,4 @@
-# Publish release metadata
+# Publish versions
 
 Use this action to update `v1/<project>.ndjson` in [astral-sh/versions](https://github.com/astral-sh/versions). It runs the registry's pinned insertion script to validate and merge prepared NDJSON, then opens or updates a pull request. An update already present on `main` exits successfully without creating a pull request.
 
@@ -7,9 +7,9 @@ Run on a Linux runner with Bash, Git, GitHub CLI, curl, sha256sum, and Python 3.
 Before publishing, check the generated artifacts and checksums against the release. A valid NDJSON row can still omit an archive, and publishing it can replace a complete row for the same version.
 
 ```yaml
-- name: Publish metadata
+- name: Publish versions
   id: versions
-  uses: astral-sh/github-actions/publish-release-metadata@<commit-sha>
+  uses: astral-sh/github-actions/publish-versions@<commit-sha>
   with:
     project: uv
     release: ${{ steps.release.outputs.version }}
