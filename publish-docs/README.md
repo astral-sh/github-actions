@@ -16,7 +16,7 @@ Outputs are `changed` and `pull-request-url`. An identical site on `main` return
 
 ## Example
 
-Run this in the caller's docs publishing job after building the site. Use the same pinned commit for both shared actions.
+This example opens a manual preview after building the selected ref. Use the same pinned commit for both shared actions. The job needs `id-token: write` for the token exchange.
 
 ```yaml
 - name: Get docs token
@@ -35,10 +35,16 @@ Run this in the caller's docs publishing job after building the site. Use the sa
   with:
     source-directory: site/uv
     destination: site/uv
-    publication-key: preview-${{ github.ref }}
+    publication-key: preview-${{ inputs.ref || github.ref }}
     title: Update uv documentation
     token: ${{ steps.docs-token.outputs.token }}
     merge-policy: review
 ```
 
-The uv, Ruff, and ty callers can pass `squash-admin` for their explicit release plans and use `review` for manual or implicit-tag builds. Python Build Standalone can use the default `review` policy. The docs index overlays several paths at the site root. Migrating it needs an explicit mapping of the paths it owns.
+## Migrating release jobs
+
+Keep the build, release approvals, and concurrency settings in the caller. Verify that the build is complete and the revision is still the one to publish. A Git lease protects the update branch but cannot prevent an older release from replacing a newer site.
+
+- To preserve the behavior of uv, Ruff, and ty, pass `squash-admin` for explicit release plans and `review` for manual or implicit-tag builds. Use a separate key such as `release-<tag>` for an explicit release.
+- Python Build Standalone uses an admin squash for every changed release. To preserve that behavior, pass `squash-admin`, key the update by the checked-out commit SHA, and keep the commit link in the PR body.
+- The docs index overlays several paths at the site root. Migrating it needs an explicit mapping of the paths it owns.
