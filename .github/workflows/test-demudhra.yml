@@ -65,6 +65,10 @@ jobs:
 
       - uses: $/demudhra
 
+      - name: Check Git can still fetch from GitHub
+        shell: bash
+        run: git ls-remote --exit-code https://github.com/astral-sh/github-actions.git HEAD
+
       # Apple's curl and Git use the system CA bundle patched by the action.
       - name: Check curl rejects the test certificates
         shell: bash

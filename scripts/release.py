@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["packaging"]
+# dependencies = []
 #
 # [tool.uv]
 # no-build = true
@@ -15,10 +15,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from packaging.version import InvalidVersion, Version
-
-
-CALVER = re.compile(r"([0-9]{4})\.([0-9]{2})\.([0-9]{2})\.(0|[1-9][0-9]*)")
+CALVER = re.compile(r"[1-9][0-9]{3}\.(?:[1-9]|1[0-2])\.(0|[1-9][0-9]*)")
 
 
 def main() -> None:
@@ -27,53 +24,55 @@ def main() -> None:
     parser.add_argument(
         "version",
         nargs="?",
-        help="YYYY.MM.DD.N; defaults to today's next generation (prepare) or the prepared version (validate)",
+        help=(
+            "YYYY.M.N. By default, prepare selects the next release in the current "
+            "UTC month and validate reads the prepared version."
+        ),
     )
     args = parser.parse_args()
 
     if args.action == "prepare" and not args.version:
-        today = datetime.datetime.now(datetime.UTC).strftime("%Y.%m.%d")
+        now = datetime.datetime.now(datetime.UTC)
+        year_month = f"{now.year}.{now.month}"
         tags = subprocess.run(
-            ["git", "tag", "--list", f"{today}.*"],
-            stdout=subprocess.PIPE, text=True, check=True,
+            ["git", "tag", "--list", f"{year_month}.*"],
+            stdout=subprocess.PIPE,
+            text=True,
+            check=True,
         )
         generations = (
-            int(tag_match.group(4))
+            int(match[1])
             for tag in tags.stdout.splitlines()
-            if (tag_match := CALVER.fullmatch(tag))
+            if (match := CALVER.fullmatch(tag))
         )
-        args.version = f"{today}.{max(generations, default=-1) + 1}"
+        args.version = f"{year_month}.{max(generations, default=-1) + 1}"
 
     if args.action == "validate":
         with Path("pyproject.toml").open("rb") as file:
-            prepared_text = tomllib.load(file)["project"]["version"]
-        try:
-            prepared = Version(prepared_text)
-        except InvalidVersion as error:
-            parser.error(f"invalid version in pyproject.toml: {error}")
-        if len(prepared.release) != 4:
-            parser.error(f"no prepared CalVer release in pyproject.toml (version is {prepared_text!r})")
+            prepared = tomllib.load(file)["project"]["version"]
+        if not CALVER.fullmatch(prepared):
+            parser.error(
+                f"no prepared CalVer release in pyproject.toml (version is {prepared!r})"
+            )
         if not args.version:
-            year, month, day, generation = prepared.release
-            args.version = f"{year:04}.{month:02}.{day:02}.{generation}"
+            args.version = prepared
 
-    match = CALVER.fullmatch(args.version)
-    if match is None:
-        parser.error("version must be YYYY.MM.DD.N, with N a non-negative integer (0 for the first release)")
-    try:
-        datetime.date(*(int(part) for part in match.group(1, 2, 3)))
-    except ValueError as error:
-        parser.error(f"invalid release date: {error}")
+    if not CALVER.fullmatch(args.version):
+        parser.error(
+            "version must be YYYY.M.N with month 1-12 and release number 0 or higher, without leading zeros"
+        )
 
     if args.action == "prepare":
         subprocess.run(
             ["uv", "version", "--frozen", args.version],
-            stdout=subprocess.DEVNULL, check=True,
+            stdout=subprocess.DEVNULL,
+            check=True,
         )
     else:
-        # uv normalizes the version as PEP 440; Git tags keep CalVer's padded date.
-        if prepared != Version(args.version):
-            parser.error(f"pyproject.toml version {prepared_text!r} does not match requested release {args.version!r}")
+        if prepared != args.version:
+            parser.error(
+                f"pyproject.toml version {prepared!r} does not match requested release {args.version!r}"
+            )
 
         tag = subprocess.run(
             ["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{args.version}"],

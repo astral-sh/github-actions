@@ -4,6 +4,9 @@ Shared GitHub Actions for Astral projects.
 
 - [Simple token service](simple-token-service/): exchange GitHub Actions OIDC tokens
   for scoped GitHub App installation tokens.
+- [Fast-forward main](fast-forward-main/): advance a downstream repository's
+  main branch to a specific commit from public main.
+- [Sync fork](sync-fork/): sync a GitHub fork's main branch with its upstream.
 - [Key-value store](key-value-store/): share workflow state within a GitHub Actions
   OIDC namespace.
 - [AI policy](ai-policy/): post the AI policy reminder and optionally close an
@@ -12,11 +15,14 @@ Shared GitHub Actions for Astral projects.
   superseded artifacts before saving.
 - [Cargo dependency cooldowns](cargo-cooldowns/): enforce a minimum age for
   crates.io dependencies in tracked Cargo lockfiles.
+- [Rewrite release changelog](rewrite-changelog/): editorialize and commit the
+  latest release notes.
 - [Create release pull request](create-release-pr/): commit prepared release files
   and create or update a pull request.
 - [Release smoke test](release-smoke-test/): test release artifacts in disposable containers.
+- [Upload to R2](upload-r2/): publish local files to Cloudflare R2.
 - [PR security review](security-pr-review/): review pull requests with Codex Security.
-- [PR review findings](pull-request-review/): format and publish structured review findings.
+- [PR review helpers](pull-request-review/): check out review revisions, format findings, and publish comments.
 - [Plan release signing](plan-release-signing/README.md): derive native
   verification matrices and artifact declarations from cargo-dist targets.
 - [Prepare release signing inputs](prepare-release-signing/README.md): extract
@@ -37,14 +43,19 @@ actions in a release.
 
 ## Releases
 
-This repository uses CalVer tags: `YYYY.MM.DD.0` for the first release on a date,
-then `YYYY.MM.DD.1`, `YYYY.MM.DD.2`, etc. There is no `v` prefix. Use the
-same tag's full commit SHA for every action in a caller's release workflow.
+This repository uses `YYYY.M.N` CalVer tags without a `v` prefix or leading
+zeros. Release numbers start at zero each UTC month, so the first release
+of January 2027 is `2027.1.0`.
+
+Pin every action in a caller's release workflow to the same full commit SHA.
+Include the three-part tag in a comment after the SHA so Renovate can track
+updates. When migrating an older four-part pin, update both the SHA and the
+comment to match a new release.
 
 To release:
 
 1. Run **Prepare release** on the default branch. Leave `version` blank to use
-   today's UTC date and the next available generation, or enter `YYYY.MM.DD.N`.
+   the next release number for the current UTC month, or enter `YYYY.M.N`.
    It opens or updates `release/<version>` using `create-release-pr`.
 2. Review and merge that PR.
 3. Run **Release** on the default branch. Leave `version` blank to release

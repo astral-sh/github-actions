@@ -1,30 +1,25 @@
 on:
   workflow_call:
+    secrets:
+      OPENAI_IDENTITY_PROVIDER_ID:
+        required: true
+      OPENAI_SERVICE_ACCOUNT_ID:
+        required: true
+      STS_API_URL:
+        required: true
     inputs:
       threat-models:
         description: "Threat model directory in the caller repository"
         type: string
         default: agents/references
-      setup-command:
-        description: "Bash commands to run at the caller workflow revision before checking out the PR"
+      setup:
+        description: "Install review tools from the default branch (uv-sync-dev, uv-sync-workspace or empty)"
         type: string
         default: ""
-      runner:
-        description: "Linux x86-64 runner for the security review"
-        type: string
-        default: ubuntu-latest
-      helper-runner:
-        description: "Linux x86-64 runner for preparing and publishing findings"
-        type: string
-        default: ubuntu-latest
-      uv-version:
-        description: "uv version used for repository setup and review scripts"
-        type: string
-        required: true
-      uv-checksum:
-        description: "SHA-256 of the Linux x86-64 uv release archive"
-        type: string
-        required: true
+      use-depot:
+        description: "Run the review on Depot and the helpers on Astral's larger GitHub runners"
+        type: boolean
+        default: false
     outputs:
       result:
         description: "The security review result"
@@ -40,124 +35,28 @@ env:
 
 jobs:
   review:
-    name: "security review"
-    runs-on: ${{ inputs.runner }}
-    environment: automations
-    timeout-minutes: 30
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == github.event.repository.id
     permissions:
       contents: read
+      id-token: write # for OpenAI
       issues: read
       pull-requests: read
-    outputs:
-      result: ${{ steps.review.outputs.final-message }}
-    steps:
-      - name: Checkout review implementation
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          sparse-checkout: security-pr-review
-          persist-credentials: false
-
-      - name: Save review implementation
-        run: cp -R security-pr-review "$RUNNER_TEMP/pull-request-review-source"
-
-      - name: Checkout caller repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
-        with:
-          version: ${{ inputs.uv-version }}
-          checksum: ${{ inputs.uv-checksum }}
-
-      - name: Set up caller repository
-        if: inputs.setup-command != ''
-        env:
-          SETUP_COMMAND: ${{ inputs.setup-command }}
-        run: bash -euo pipefail -c "$SETUP_COMMAND"
-
-      - name: Prepare review configuration
-        env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          THREAT_MODELS: ${{ inputs.threat-models }}
-        run: bash "$RUNNER_TEMP/pull-request-review-source/scripts/setup.sh"
-
-      - name: "Checkout Codex Security plugin"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: openai/plugins
-          ref: 1e285826e604f66f7208f7ac4dba0fe8341d1f57
-          path: .codex-security-plugin
-          sparse-checkout: |
-            .agents/plugins
-            plugins/codex-security
-          persist-credentials: false
-
-      - name: "Install Codex Security plugin"
-        run: '"$REVIEW_CONFIG/scripts/install-codex-security.sh" "$REVIEW_CONFIG/codex"'
-
-      - name: "Collect pull request context"
-        run: bash "$REVIEW_CONFIG/scripts/collect-context.sh"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-
-      # codex-action configures these only on GitHub-hosted runners.
-      - name: "Enable Linux user namespaces for bubblewrap"
-        run: |
-          current_userns="$(sysctl -n kernel.unprivileged_userns_clone 2>/dev/null || true)"
-          if [ -n "$current_userns" ] && [ "$current_userns" != "1" ]; then
-            sudo sysctl -w kernel.unprivileged_userns_clone=1
-          fi
-
-          current_apparmor="$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true)"
-          if [ -n "$current_apparmor" ] && [ "$current_apparmor" != "0" ]; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
-
-      - name: "Review pull request"
-        id: review
-        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TMPDIR: ${{ runner.temp }}/codex-security
-        with:
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          codex-version: "0.153.4"
-          codex-home: "${{ env.REVIEW_CONFIG }}/codex"
-          model: gpt-6-astra
-          effort: xhigh
-          permission-profile: "pull-request-review"
-          safety-strategy: drop-sudo
-          allow-bot-users: "astral-automations-bot[bot],renovate[bot]"
-          prompt-file: "${{ runner.temp }}/pull-request-security-review-prompt.md"
-          output-schema-file: "${{ env.REVIEW_CONFIG }}/schema.json"
-          output-file: "${{ runner.temp }}/pull-request-review-result.json"
-
-      - name: "Check review coverage"
-        if: steps.review.outcome == 'success'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: bash "$REVIEW_CONFIG/scripts/check-coverage.sh"
-
-      - name: "Upload Codex thread"
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: codex-thread-pull-request-security-review-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ env.REVIEW_CONFIG }}/codex/sessions
-          if-no-files-found: warn
+    uses: $/.github/workflows/codex-pull-request-security-review.yml
+    secrets:
+      OPENAI_IDENTITY_PROVIDER_ID: ${{ secrets.OPENAI_IDENTITY_PROVIDER_ID }}
+      OPENAI_SERVICE_ACCOUNT_ID: ${{ secrets.OPENAI_SERVICE_ACCOUNT_ID }}
+    with:
+      use-depot: ${{ inputs.use-depot }}
+      setup: ${{ inputs.setup }}
+      threat-models: ${{ inputs.threat-models }}
 
   prepare:
     needs: review
     if: needs.review.outputs.result != ''
-    runs-on: ${{ inputs.helper-runner }}
+    runs-on: ${{ inputs.use-depot && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -172,10 +71,10 @@ jobs:
           sparse-checkout: pull-request-review
           persist-credentials: false
 
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ inputs.uv-version }}
-          checksum: ${{ inputs.uv-checksum }}
+          version: latest-known
+          require-checksums: true
 
       - name: "Prepare review findings"
         id: comments
@@ -187,8 +86,10 @@ jobs:
   report:
     needs: prepare
     if: needs.prepare.outputs.result != '' && fromJSON(needs.prepare.outputs.result).comments[0] != null
-    runs-on: ${{ inputs.helper-runner }}
-    environment: automations
+    runs-on: ${{ inputs.use-depot && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }}
+    environment:
+      name: automations
+      deployment: false
     timeout-minutes: 5
     permissions:
       contents: read

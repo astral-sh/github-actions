@@ -9,10 +9,6 @@ on:
         description: "JSON array of Cargo workspace directories to vet"
         type: string
         required: true
-      uv-version:
-        description: "uv version used to install Cargo Vet"
-        type: string
-        required: true
 
 permissions: {}
 
@@ -40,5 +36,4 @@ jobs:
         with:
           workspace: ${{ matrix.workspace }}
           workspaces: ${{ inputs.workspaces }}
-          uv-version: ${{ inputs.uv-version }}
           sts-api-url: ${{ secrets.STS_API_URL }}

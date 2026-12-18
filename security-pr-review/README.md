@@ -13,18 +13,23 @@ and publishing findings use the shared [pull request review helpers](../pull-req
 
 ## Usage
 
-Pin the workflow to a full commit SHA. Restrict the caller to same-repository
-pull requests: caller setup commands run before the Codex sandbox starts.
+Pin the workflow to a full commit SHA and restrict the caller to same-repository
+pull requests. The [Codex job](../.github/workflows/codex-pull-request-security-review.yml)
+checks the event and head repository again before it can request an OIDC token.
+Setup uses the caller's default branch, including for stacked pull requests.
+The review itself runs on the PR head.
 
 ```yaml
 jobs:
   security-review:
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     uses: astral-sh/github-actions/.github/workflows/pull-request-security-review.yml@<commit-sha>
+    secrets:
+      OPENAI_IDENTITY_PROVIDER_ID: ${{ secrets.OPENAI_IDENTITY_PROVIDER_ID }}
+      OPENAI_SERVICE_ACCOUNT_ID: ${{ secrets.OPENAI_SERVICE_ACCOUNT_ID }}
+      STS_API_URL: ${{ secrets.STS_API_URL }}
     with:
-      uv-version: "0.13.5"
-      uv-checksum: "f68d291c75783122dad58ab77def0e13f3233f358731db5d6d7e8715603b928f"
-    secrets: inherit
+      setup: uv-sync-dev
     permissions:
       contents: read
       issues: read
@@ -32,22 +37,44 @@ jobs:
       id-token: write
 ```
 
-The caller needs an `automations` environment with `OPENAI_API_KEY` and
-`STS_API_URL` secrets, and threat models in `agents/references/` by default.
+Configure the secrets on the two job environments in the caller repository.
+Pass all three names as shown above, [even when the secrets exist only in an environment](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#using-inputs-and-secrets-in-a-reusable-workflow).
+The shared workflow forwards only the two OpenAI IDs to the nested reviewer.
+
+- `security-automations` supplies `OPENAI_IDENTITY_PROVIDER_ID` and
+  `OPENAI_SERVICE_ACCOUNT_ID` for GitHub OIDC. The reviewer explicitly requests
+  [Daybreak Blue](https://developers.openai.com/api/docs/guides/daybreak) for
+  GPT-6.3 Astra. The project must have access. There is no API key fallback.
+- `automations` supplies `STS_API_URL` for publishing comments.
+
+The environment limits who can authenticate to OpenAI. The workflow still
+uploads the Codex session and posts findings to the PR. Treat logs, sessions
+and comments on public repositories as public.
 
 | Input | Required | Default | Description |
 | --- | --- | --- | --- |
-| `uv-version` | Yes | | uv release used by setup and review helpers. |
-| `uv-checksum` | Yes | | SHA-256 of the Linux x86-64 uv release archive. |
 | `threat-models` | No | `agents/references` | Threat model directory in the caller's repository. |
-| `setup-command` | No | Empty | Bash commands run at the caller workflow revision before switching to the PR head. |
-| `runner` | No | `ubuntu-latest` | Linux x86-64 runner for the review. |
-| `helper-runner` | No | `ubuntu-latest` | Runner for preparing and publishing findings. |
+| `setup` | No | Empty | `uv-sync-dev` installs locked development tools. `uv-sync-workspace` installs all workspace packages from the frozen lockfile. |
+| `use-depot` | No | `false` | Use Depot for review and Astral's larger GitHub runners for the helper jobs. |
 
 The `result` output contains the structured review. The `comments` output contains
 the prepared GitHub comment payloads.
 
-## Publishing integration
+## Workload identity and publishing
+
+Astral manages enrollment through the `openai_security_automations` repository
+property. It defaults to false and requires organization-level permission to
+change. The general `openai_automations` property does not grant security
+review access.
+
+The OpenAI provider checks the `astral-sh/security-automations` audience.
+The mapping requires Astral's `repository_owner_id`, the `security-automations`
+environment, and the [GitHub OIDC claim](https://docs.github.com/en/actions/reference/security/oidc#including-repository-custom-properties-in-oidc-tokens)
+`repo_property_openai_security_automations` set to the string `"true"`.
+Any job that can obtain a matching token can use the project. Updating the
+workflow SHA requires no change to the OpenAI mapping.
+
+Keep the nested Codex workflow outside the GitHub token service policy.
 
 The publishing job obtains a `pull_requests: write` token from the caller's token
 service. Astral's secure token service supports cross-repository reusable

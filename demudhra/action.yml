@@ -24,6 +24,18 @@ runs:
         tmp="$(mktemp)"
         trap 'rm -f "$tmp"' EXIT
 
+        # On macOS, install -C can clear UF_COMPRESSED on an identical bundle,
+        # making it read as empty. Only run install when the contents differ.
+        bundle_changed() {
+          local status=0
+          cmp -s "$tmp" "$1" || status=$?
+          if (( status > 1 )); then
+            echo "Could not compare the filtered CA bundle with $1" >&2
+            exit "$status"
+          fi
+          (( status == 1 ))
+        }
+
         BLOCKED_SUBJECTS="$(printf '%s\n' "${subjects[@]}")" awk '
           BEGIN {
             count = split(ENVIRON["BLOCKED_SUBJECTS"], names, "\n")
@@ -33,7 +45,9 @@ runs:
           !skip
         ' /etc/ssl/cert.pem > "$tmp"
         grep -q '^-----BEGIN CERTIFICATE-----' "$tmp"
-        sudo install -C -m 0644 -o root -g wheel "$tmp" /etc/ssl/cert.pem
+        if bundle_changed /etc/ssl/cert.pem; then
+          sudo install -m 0644 -o root -g wheel "$tmp" /etc/ssl/cert.pem
+        fi
 
         if ! command -v brew >/dev/null; then
           exit 0
@@ -53,7 +67,9 @@ runs:
           }
         ' "$brew_bundle" "${subjects[@]}" > "$tmp"
         grep -q '^-----BEGIN CERTIFICATE-----' "$tmp"
-        install -C -m 0644 "$tmp" "$brew_bundle"
+        if bundle_changed "$brew_bundle"; then
+          install -m 0644 "$tmp" "$brew_bundle"
+        fi
 
     - name: "Deny affected certificates in the macOS System keychain"
       if: runner.os == 'macOS'
