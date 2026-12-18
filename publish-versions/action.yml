@@ -1,48 +1,33 @@
-name: "Publish versions"
-description: "Open or update an Astral versions pull request from prepared NDJSON."
+name: Publish versions
+description: Open a pull request for a release in astral-sh/versions.
 
 inputs:
   project:
-    description: "Versions project name (the basename of the NDJSON file in v1/)."
+    description: Project name under v1/.
     required: true
   release:
-    description: "Release identifier used for the branch, commit, and pull request."
+    description: Release tag used in the branch, commit, and pull request.
     required: true
+  plan:
+    description: Cargo-dist plan JSON to convert to version metadata.
   metadata-file:
-    description: "Path to prepared release metadata in NDJSON format."
-    required: true
+    description: Prepared NDJSON file to use instead of a cargo-dist plan.
   sts-api-url:
-    description: "HTTPS base URL and OIDC audience of the release token service."
+    description: Release token service URL and OIDC audience.
     required: true
   merge-mode:
-    description: "Whether to leave the pull request for review or immediately admin-squash it."
+    description: Leave the pull request for review or merge it with admin-squash.
     default: review
-
-outputs:
-  changed:
-    description: "Whether the proposed metadata differs from the versions main branch."
-    value: ${{ steps.prepare.outputs.changed }}
-  pull-request-url:
-    description: "Pull request URL, or empty when the metadata is already published."
-    value: ${{ steps.publish.outputs.pull-request-url }}
+  title:
+    description: Override the pull request title.
+  commit-message:
+    description: Override the commit message.
 
 runs:
   using: composite
   steps:
-    - name: "Prepare versions update"
-      id: prepare
-      shell: bash
-      working-directory: ${{ github.workspace }}
-      env:
-        PROJECT: ${{ inputs.project }}
-        RELEASE: ${{ inputs.release }}
-        METADATA_FILE: ${{ inputs.metadata-file }}
-        MERGE_MODE: ${{ inputs.merge-mode }}
-      run: bash "$GITHUB_ACTION_PATH/prepare.sh"
-
-    - name: "Get versions token"
+    - name: Get versions token
       id: token
-      if: steps.prepare.outputs.changed == 'true'
       uses: $/simple-token-service
       with:
         exchange-url: ${{ inputs.sts-api-url }}/exchange
@@ -52,19 +37,79 @@ runs:
           contents: write
           pull_requests: write
 
-    - name: "Publish versions pull request"
-      id: publish
-      if: steps.prepare.outputs.changed == 'true'
+    - name: Check out versions repo
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: astral-sh/versions
+        ref: main
+        path: astral-versions
+        token: ${{ steps.token.outputs.token }}
+        persist-credentials: false
+
+    # Update the current registry data but run the scripts from a reviewed revision.
+    - name: Check out versions scripts
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: astral-sh/versions
+        ref: 253cc3b2f03e6994141c95a30fee74340f68f61a
+        path: versions-tools
+        sparse-checkout: scripts
+        token: ${{ steps.token.outputs.token }}
+        persist-credentials: false
+
+    - name: Update versions
       shell: bash
       env:
         PROJECT: ${{ inputs.project }}
-        RELEASE: ${{ inputs.release }}
-        MERGE_MODE: ${{ inputs.merge-mode }}
-        STAGING_DIR: ${{ steps.prepare.outputs.staging-dir }}
-        BRANCH: ${{ steps.prepare.outputs.branch }}
-        EXPECTED_HEAD: ${{ steps.prepare.outputs.expected-head }}
-        GH_HOST: github.com
+        PLAN: ${{ inputs.plan }}
+        METADATA_FILE: ${{ inputs.metadata-file }}
+      run: |
+        [[ "$PROJECT" =~ ^[a-z0-9][a-z0-9_-]*$ ]]
+        if [[ -n "$METADATA_FILE" ]]; then
+          cat "$METADATA_FILE"
+        else
+          printf '%s' "$PLAN" | uv run versions-tools/scripts/convert-cargo-dist-plan.py
+        fi | uv run versions-tools/scripts/insert-versions.py --name "$PROJECT" --output astral-versions/v1
+
+    - name: Commit versions
+      id: commit
+      shell: bash
+      working-directory: astral-versions
+      env:
+        VERSION: ${{ inputs.release }}
+        COMMIT_MESSAGE: ${{ inputs.commit-message || format('Update {0} to version {1}', inputs.project, inputs.release) }}
+      run: |
+        git config user.name "astral-releases-bot[bot]"
+        git config user.email "328004183+astral-releases-bot[bot]@users.noreply.github.com"
+
+        branch_name="update-versions-$VERSION-$(date +%s)"
+        git checkout -b "$branch_name"
+        git add -A
+        git commit -m "$COMMIT_MESSAGE"
+        echo "branch=$branch_name" >> "$GITHUB_OUTPUT"
+
+    - name: Create pull request
+      shell: bash
+      working-directory: astral-versions
+      env:
         GH_TOKEN: ${{ steps.token.outputs.token }}
-        GH_PROMPT_DISABLED: '1'
-        GIT_TERMINAL_PROMPT: '0'
-      run: bash "$GITHUB_ACTION_PATH/publish.sh"
+        BRANCH_NAME: ${{ steps.commit.outputs.branch }}
+        TITLE: ${{ inputs.title || format('Add {0} {1}', inputs.project, inputs.release) }}
+        VERSION: ${{ inputs.release }}
+      run: |
+        gh auth setup-git
+        git push origin "$BRANCH_NAME"
+        gh pr create --base main --head "$BRANCH_NAME" \
+          --title "$TITLE" --body "Automated versions update for $VERSION" --label automation
+
+    - name: Merge pull request
+      if: inputs.merge-mode == 'admin-squash'
+      shell: bash
+      working-directory: astral-versions
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        BRANCH_NAME: ${{ steps.commit.outputs.branch }}
+      run: |
+        # Give GitHub time to register the new pull request.
+        sleep 10
+        gh pr merge --squash --admin "$BRANCH_NAME"

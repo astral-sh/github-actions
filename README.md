@@ -20,8 +20,8 @@ Shared GitHub Actions for Astral projects.
 - [Create release pull request](create-release-pr/): commit prepared release files
   and create or update a pull request.
 - [Publish docs](publish-docs/): propose a built project site in `astral-sh/docs`.
-- [Publish versions](publish-versions/): propose prepared NDJSON
-  in `astral-sh/versions`.
+- [Publish versions](publish-versions/): update `astral-sh/versions` from a
+  cargo-dist plan or prepared NDJSON.
 - [Release smoke test](release-smoke-test/): test release artifacts in disposable containers.
 - [Upload to R2](upload-r2/): publish local files to Cloudflare R2.
 - [PR security review](security-pr-review/): review pull requests with Codex Security.
