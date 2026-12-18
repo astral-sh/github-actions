@@ -142,7 +142,7 @@ def merge_exact(number: int, commit: str) -> None:
     raise ValueError("GitHub did not report mergeability for the published commit. Retry the update.")
 
 
-def publish(checkout: Path, source: Path, destination: str, branch: str, merge_policy: str) -> str:
+def publish(checkout: Path, source: Path, destination: str, branch: str, merge_mode: str) -> str:
     capture(
         "git", *GIT_AUTH, "clone", "--depth=1", "--no-tags", "--no-recurse-submodules",
         "--single-branch", "--branch", BASE_BRANCH,
@@ -163,7 +163,7 @@ def publish(checkout: Path, source: Path, destination: str, branch: str, merge_p
     commit = push_update(checkout, destination, branch, expected)
     pull_request = open_pull_request(branch, os.environ["DOCS_PR_TITLE"], os.environ["DOCS_PR_BODY"])
     url = pull_request["html_url"]
-    if merge_policy == "squash-admin":
+    if merge_mode == "admin-squash":
         merge_exact(pull_request["number"], commit)
     print(url)
     return url
@@ -173,14 +173,14 @@ def main() -> None:
     workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
     destination = os.environ["DOCS_DESTINATION"]
     publication_key = os.environ["DOCS_PUBLICATION_KEY"]
-    merge_policy = os.environ["DOCS_MERGE_POLICY"]
+    merge_mode = os.environ["DOCS_MERGE_MODE"]
     if not re.fullmatch(r"site/[a-z0-9][a-z0-9-]*", destination):
         raise ValueError("Expected a destination of the form site/<project>")
     required = (publication_key, os.environ["DOCS_PR_TITLE"], os.environ["GH_TOKEN"])
     if not all(value.strip() for value in required):
         raise ValueError("A publication key, pull request title, and scoped token are required")
-    if merge_policy not in {"review", "squash-admin"}:
-        raise ValueError("Expected a merge policy of review or squash-admin")
+    if merge_mode not in {"review", "admin-squash"}:
+        raise ValueError("Expected a merge mode of review or admin-squash")
 
     source = built_site(workspace, os.environ["DOCS_SOURCE_DIRECTORY"])
     update_id = hashlib.sha256(publication_key.encode()).hexdigest()[:20]
@@ -188,7 +188,7 @@ def main() -> None:
     # The destination ruleset protects branches matching update-docs-*.
     branch = f"update-docs-{project}-{update_id}"
     with tempfile.TemporaryDirectory(prefix="publish-docs-", dir=os.environ["RUNNER_TEMP"]) as directory:
-        url = publish(Path(directory) / "docs", source, destination, branch, merge_policy)
+        url = publish(Path(directory) / "docs", source, destination, branch, merge_mode)
 
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"changed={str(bool(url)).lower()}", file=output)

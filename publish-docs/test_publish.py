@@ -103,7 +103,7 @@ class PublishDocsTest(unittest.TestCase):
             "DOCS_PUBLICATION_KEY": "release-1",
             "DOCS_PR_TITLE": "Initial title",
             "DOCS_PR_BODY": "Initial description",
-            "DOCS_MERGE_POLICY": "review",
+            "DOCS_MERGE_MODE": "review",
             "TEST_PR_STATE": str(self.state_path),
             "TEST_REMOTE": str(self.remote),
         }
@@ -151,7 +151,7 @@ class PublishDocsTest(unittest.TestCase):
 
         (self.source / "index.html").write_text("updated site")
         self.assertEqual(output, self.run_action(
-            DOCS_PR_TITLE="New title", DOCS_MERGE_POLICY="squash-admin",
+            DOCS_PR_TITLE="New title", DOCS_MERGE_MODE="admin-squash",
         ))
         updated_commit = self.git("--git-dir", str(self.remote), "rev-parse", branch)
         self.assertNotEqual(commit, updated_commit)
@@ -164,7 +164,7 @@ class PublishDocsTest(unittest.TestCase):
         ]])
 
     def test_admin_merge_waits_for_the_published_head(self):
-        self.run_action(DOCS_MERGE_POLICY="squash-admin", TEST_STALE_HEAD="1")
+        self.run_action(DOCS_MERGE_MODE="admin-squash", TEST_STALE_HEAD="1")
 
         state = json.loads(self.state_path.read_text())
         head = self.git("--git-dir", str(self.remote), "rev-parse", self.branch())

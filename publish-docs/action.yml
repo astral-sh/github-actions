@@ -20,8 +20,8 @@ inputs:
   token:
     description: Token scoped to astral-sh/docs with contents and pull requests write access.
     required: true
-  merge-policy:
-    description: Use review to leave the pull request open or squash-admin to merge it.
+  merge-mode:
+    description: Use review to leave the pull request open or admin-squash to merge it.
     default: review
 
 outputs:
@@ -44,7 +44,7 @@ runs:
         DOCS_PUBLICATION_KEY: ${{ inputs.publication-key }}
         DOCS_PR_TITLE: ${{ inputs.title }}
         DOCS_PR_BODY: ${{ inputs.body }}
-        DOCS_MERGE_POLICY: ${{ inputs.merge-policy }}
+        DOCS_MERGE_MODE: ${{ inputs.merge-mode }}
         GH_TOKEN: ${{ inputs.token }}
         GH_PROMPT_DISABLED: "1"
         GIT_TERMINAL_PROMPT: "0"
