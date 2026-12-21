@@ -8,7 +8,11 @@ set -euo pipefail
 
 printf '%s\n' "$REVIEW_RESULT" > "$RUNNER_TEMP/review.json"
 
-if jq --exit-status '.comments | length == 0' "$RUNNER_TEMP/review.json" > /dev/null; then
+if [[ -n "${REVIEW_ARTIFACT_NAME:-}" ]]; then
+  # An artifact with no findings still replaces the report for the previous commit.
+  jq --exit-status --arg head "$HEAD_SHA" \
+    '.commit_oid == $head and (.body | type == "string")' "$RUNNER_TEMP/review.json" > /dev/null
+elif jq --exit-status '.comments == []' "$RUNNER_TEMP/review.json" > /dev/null; then
   echo "No actionable findings to publish."
   exit 0
 fi
@@ -21,6 +25,15 @@ current_head_sha="$(
 )"
 if [ "$current_head_sha" != "$HEAD_SHA" ]; then
   echo "The pull request head changed; skipping stale review findings."
+  exit 0
+fi
+
+if [[ -n "${REVIEW_ARTIFACT_NAME:-}" ]]; then
+  name="$(jq -ner --arg name "$REVIEW_ARTIFACT_NAME" '$name | select(. != "." and . != "..") | @uri')"
+  gh api --method PUT \
+    -H "X-GitHub-Api-Version: 2026-03-10" \
+    "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST_NUMBER/artifacts/$name" \
+    --input - --silent < "$RUNNER_TEMP/review.json"
   exit 0
 fi
 
