@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import PurePosixPath
@@ -117,17 +118,16 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
     parser.add_argument(
         "--commit-id", required=True, help="the pull request head commit SHA"
     )
-    parser.add_argument(
-        "--artifact",
-        nargs=2,
-        metavar=("REPOSITORY_URL", "MERGE_BASE"),
-        help="prepare a single Markdown artifact with links to both sides of the diff",
-    )
     args = parser.parse_args()
 
     payload = review_payload(json.load(stdin), args.commit_id)
-    if args.artifact:
-        payload = artifact_payload(payload["comments"], args.commit_id, *args.artifact)
+    if os.environ.get("REVIEW_ARTIFACT_NAME"):
+        payload = artifact_payload(
+            payload["comments"],
+            args.commit_id,
+            f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}",
+            os.environ["MERGE_BASE"],
+        )
     json.dump(payload, stdout, indent=2)
     stdout.write("\n")
 

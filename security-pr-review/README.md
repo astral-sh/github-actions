@@ -61,10 +61,8 @@ and review reports on public repositories as public.
 The `result` output contains the structured review. The `comments` output contains
 the prepared GitHub comment payloads and is empty when `publish-artifact` is true.
 
-The caller can set `publish-artifact` to a boolean expression to opt in selected
-pull requests. The reviewer rechecks outstanding findings from the previous
-artifact by `astral-automations-bot[bot]`. The report links to the reviewed
-commit for added lines and the merge base for removed lines.
+In artifact mode the reviewer rechecks the previous report by
+`astral-automations-bot[bot]` and replaces it with all outstanding findings.
 
 ## Workload identity and publishing
 
