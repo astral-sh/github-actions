@@ -45,6 +45,19 @@ gh api --paginate --slurp \
   | jq '[.[][] | {author: .user.login, body, path, line, original_line, side, start_line, original_start_line, start_side, commit_id, original_commit_id, in_reply_to_id, created_at, html_url}]' \
   > "$context/comments.json"
 
+if [[ -n "${REVIEW_ARTIFACT_NAME:-}" ]]; then
+  # Links to deleted lines must use the same merge base as the reviewed diff.
+  printf 'merge-base=%s\n' "$merge_base" >> "$GITHUB_OUTPUT"
+
+  # Include reports associated with earlier commits on this pull request.
+  gh api --paginate --slurp -H "X-GitHub-Api-Version: 2026-03-10" \
+    "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST_NUMBER/artifacts?commit_oid=all&per_page=100" |
+    jq --arg name "$REVIEW_ARTIFACT_NAME" '
+      [.[][] | select(.creator.login == "astral-automations-bot[bot]" and .name == $name)
+        | {commit_oid, body}] | .[0]
+    ' > "$context/previous-review.json"
+fi
+
 {
   printf 'Pull request security review for #%s: %s\n\n' \
     "$(jq -r '.number' "$context/event.json")" \

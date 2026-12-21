@@ -8,16 +8,18 @@
 # exclude-newer = "P7D"
 # ///
 
-"""Convert a structured agent review into GitHub pull request review comment payloads."""
+"""Format review findings as GitHub pull request comments or a Markdown artifact."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import PurePosixPath
 from typing import Any, TextIO
+from urllib.parse import quote
 
 
 def without_mentions(text: str) -> str:
@@ -86,6 +88,31 @@ def review_payload(review: dict[str, Any], commit_id: str) -> dict[str, Any]:
     return {"comments": comments}
 
 
+def artifact_payload(
+    comments: list[dict[str, Any]], commit_id: str, repository_url: str, merge_base: str
+) -> dict[str, str]:
+    if not re.fullmatch(r"[0-9a-fA-F]{40}", merge_base):
+        msg = "merge base must be a full Git commit SHA"
+        raise ValueError(msg)
+
+    findings = []
+    for comment in comments:
+        removed = comment["side"] == "LEFT"
+        revision = merge_base if removed else commit_id
+        lines = f"L{comment['line']}"
+        if "start_line" in comment:
+            lines = f"L{comment['start_line']}-{lines}"
+        url = f"{repository_url}/blob/{revision}/{quote(comment['path'])}#{lines}"
+        # GitHub expands a bare permalink on its own line into a code preview.
+        prefix = "_Before this change_\n\n" if removed else ""
+        findings.append(f"{prefix}{url}\n\n{comment['body']}")
+
+    return {
+        "commit_oid": commit_id,
+        "body": "\n\n---\n\n".join(findings) or "No actionable findings.",
+    }
+
+
 def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -93,8 +120,15 @@ def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> None:
     )
     args = parser.parse_args()
 
-    review = json.load(stdin)
-    json.dump(review_payload(review, args.commit_id), stdout, indent=2)
+    payload = review_payload(json.load(stdin), args.commit_id)
+    if os.environ.get("REVIEW_ARTIFACT_NAME"):
+        payload = artifact_payload(
+            payload["comments"],
+            args.commit_id,
+            f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}",
+            os.environ["MERGE_BASE"],
+        )
+    json.dump(payload, stdout, indent=2)
     stdout.write("\n")
 
 

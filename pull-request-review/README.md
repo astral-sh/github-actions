@@ -22,7 +22,7 @@ tags may be unavailable. Git credentials are not persisted.
 Check out `pull-request-review` at a pinned commit and install uv, then run
 `bash pull-request-review/scripts/prepare.sh` in a separate job from the review.
 Set `REVIEW_RESULT` to the review JSON and `HEAD_SHA` to the reviewed commit.
-The script writes a `result` step output containing GitHub comment payloads.
+The `result` step output contains inline comments or a pull request artifact.
 
 Reviews provide a `findings` array. Each finding has a `title`, `body`, `priority`,
 and `code_location` with a repository-relative path, diff side, and line range.
@@ -32,18 +32,26 @@ defines its own complete output schema.
 ## Publishing findings
 
 Run `bash pull-request-review/scripts/publish.sh` in a separate publishing job
-with these environment variables:
+with the following environment variables.
 
-- `REVIEW_RESULT`: the prepared comment payloads.
+- `REVIEW_RESULT`: the `result` output from the preparation step.
 - `HEAD_SHA`: the reviewed commit.
-- `PULL_REQUEST_NUMBER`: the pull request to comment on.
+- `PULL_REQUEST_NUMBER`: the pull request to review.
 - `GITHUB_REPOSITORY`: the target repository.
 - `GH_TOKEN`: a token with `pull_requests: write` access to that repository.
 
-The publisher skips empty findings and checks the current pull request head before
-posting. The publishing job must check out only the pinned helper implementation,
-not the reviewed repository. Keep token acquisition and event authorization in
-the calling workflow so the token service can authorize that workflow's identity.
+The publisher checks the pull request head before posting. Check out only the
+pinned helper implementation in the publishing job. Keep token acquisition and
+event authorization in the calling workflow so the token service can authorize
+that workflow's identity.
 
-The helpers use the standard GitHub Actions `RUNNER_TEMP` and `GITHUB_OUTPUT`
-environment variables.
+## Pull request artifacts
+
+By default, the publisher posts one inline comment per finding. To publish a
+[Markdown artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts),
+set `REVIEW_ARTIFACT_NAME` in both jobs and pass `MERGE_BASE` to `prepare.sh`.
+The formatter links to the reviewed commit for added lines and the merge base
+for removed lines.
+
+Each report replaces the previous one. Include all outstanding findings and
+publish clean reviews too, so resolved findings disappear.

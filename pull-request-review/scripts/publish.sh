@@ -6,9 +6,11 @@ set -euo pipefail
 : "${GITHUB_REPOSITORY:?Repository is required}"
 : "${REVIEW_RESULT:?Prepared review findings are required}"
 
-printf '%s\n' "$REVIEW_RESULT" > "$RUNNER_TEMP/review.json"
-
-if jq --exit-status '.comments | length == 0' "$RUNNER_TEMP/review.json" > /dev/null; then
+if [[ -n "${REVIEW_ARTIFACT_NAME:-}" ]]; then
+  # A clean artifact still replaces the previous report.
+  jq --exit-status --arg head "$HEAD_SHA" \
+    '.commit_oid == $head and (.body | type == "string")' <<< "$REVIEW_RESULT" > /dev/null
+elif jq --exit-status '.comments == []' <<< "$REVIEW_RESULT" > /dev/null; then
   echo "No actionable findings to publish."
   exit 0
 fi
@@ -24,12 +26,16 @@ if [ "$current_head_sha" != "$HEAD_SHA" ]; then
   exit 0
 fi
 
-jq --compact-output '.comments[]' "$RUNNER_TEMP/review.json" |
+pull="repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST_NUMBER"
+if [[ -n "${REVIEW_ARTIFACT_NAME:-}" ]]; then
+  name="$(jq -ner --arg name "$REVIEW_ARTIFACT_NAME" '$name | select(. != "." and . != "..") | @uri')"
+  gh api --method PUT \
+    -H "X-GitHub-Api-Version: 2026-03-10" \
+    "$pull/artifacts/$name" --input - --silent <<< "$REVIEW_RESULT"
+  exit 0
+fi
+
+jq --compact-output '.comments[]' <<< "$REVIEW_RESULT" |
 while IFS= read -r comment; do
-  printf '%s\n' "$comment" |
-    gh api \
-      --method POST \
-      "repos/$GITHUB_REPOSITORY/pulls/$PULL_REQUEST_NUMBER/comments" \
-      --input - \
-      --silent
+  gh api --method POST "$pull/comments" --input - --silent <<< "$comment"
 done

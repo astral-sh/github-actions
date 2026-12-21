@@ -20,18 +20,24 @@ on:
         description: "Run the review on Depot and the helpers on Astral's larger GitHub runners"
         type: boolean
         default: false
+      publish-artifact:
+        description: "Publish one Astral security review artifact instead of inline comments"
+        type: boolean
+        default: false
     outputs:
       result:
         description: "The security review result"
         value: ${{ jobs.review.outputs.result }}
       comments:
-        description: "The prepared GitHub review comments"
-        value: ${{ jobs.prepare.outputs.result }}
+        description: "The prepared GitHub review comments, empty in artifact mode"
+        value: ${{ !inputs.publish-artifact && jobs.prepare.outputs.result || '' }}
 
 permissions: {}
 
 env:
   UV_LOCKED: 1
+  # Keep the name fixed so a caller cannot overwrite another report by the same bot.
+  REVIEW_ARTIFACT_NAME: &artifact-name ${{ inputs.publish-artifact && 'Astral security review' || '' }}
 
 jobs:
   review:
@@ -52,6 +58,7 @@ jobs:
       use-depot: ${{ inputs.use-depot }}
       setup: ${{ inputs.setup }}
       threat-models: ${{ inputs.threat-models }}
+      artifact-name: *artifact-name
 
   prepare:
     needs: review
@@ -81,11 +88,15 @@ jobs:
         run: bash pull-request-review/scripts/prepare.sh
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGE_BASE: ${{ needs.review.outputs.merge-base }}
           REVIEW_RESULT: ${{ needs.review.outputs.result }}
 
   report:
     needs: prepare
-    if: needs.prepare.outputs.result != '' && fromJSON(needs.prepare.outputs.result).comments[0] != null
+    # A clean review replaces the previous artifact too.
+    if: >-
+      needs.prepare.outputs.result != '' &&
+      (inputs.publish-artifact || fromJSON(needs.prepare.outputs.result).comments[0] != null)
     runs-on: ${{ inputs.use-depot && 'github-ubuntu-24.04-x86_64-4' || 'ubuntu-latest' }}
     environment:
       name: automations
