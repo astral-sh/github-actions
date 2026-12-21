@@ -17,9 +17,14 @@ on:
       threat-models:
         type: string
         required: true
+      artifact-name:
+        type: string
+        default: ""
     outputs:
       result:
         value: ${{ jobs.review.outputs.result }}
+      merge-base:
+        value: ${{ jobs.review.outputs.merge-base }}
 
 permissions: {}
 
@@ -46,6 +51,7 @@ jobs:
       pull-requests: read
     outputs:
       result: ${{ steps.review.outputs.final-message }}
+      merge-base: ${{ steps.context.outputs.merge-base }}
     steps:
       - name: Checkout review implementation
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -101,12 +107,14 @@ jobs:
         run: git checkout --detach "$HEAD_SHA"
 
       - name: "Collect pull request context"
+        id: context
         run: bash "$REVIEW_CONFIG/scripts/collect-context.sh"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REVIEW_ARTIFACT_NAME: ${{ inputs.artifact-name }}
 
       # codex-action configures these only on GitHub-hosted runners.
       - name: "Enable Linux user namespaces for bubblewrap"

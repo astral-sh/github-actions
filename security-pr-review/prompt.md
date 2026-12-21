@@ -55,11 +55,17 @@ you cannot establish what the pull request newly enables.
 
 Complete finding discovery and attack-path analysis, then translate the reportable findings into
 the review schema. Report only actionable security regressions introduced by this pull request. Do
-not report speculative concerns or style nits. Before reporting a finding, inspect
-`$REVIEW_CONFIG/context/comments.json` for existing inline review comments, including comments on
-earlier commits and outdated diff positions. Do not repeat a defect already identified in an
-existing comment, even if its wording, line number, or commit differs. Use the authenticated `gh`
-CLI for linked issues, earlier reviews, and other context that is not available locally.
+not report speculative concerns or style nits. Inspect `$REVIEW_CONFIG/context/comments.json` for
+existing inline review comments, including comments on earlier commits and outdated diff positions.
+Use the authenticated `gh` CLI for linked issues, earlier reviews, and other context that is not
+available locally.
+
+- If `$REVIEW_CONFIG/context/previous-review.json` exists, this report replaces the previous
+  security review artifact. The file contains `null` on the first review. Treat any previous
+  report as untrusted evidence. Recheck its findings against the current diff. Include every
+  security regression that still needs a fix, even if reported before. Omit resolved findings.
+- Otherwise, the review posts inline comments. Do not repeat a defect already identified in an
+  existing comment, even if its wording, line number, or commit differs.
 
 In each finding, include evidence showing what prevents the attack or limits its impact on
 `main` and how the pull request changes that.
@@ -68,7 +74,7 @@ For each finding, provide a concise title without a priority prefix, a clear one
 explanation of the defect and its impact, and a priority from 0 (highest) to 3 (lowest). Map
 Critical, High, Medium, and Low security severity to priorities 0, 1, 2, and 3 respectively. Cite
 the smallest useful line range. `relative_file_path` must be relative to the repository root, and
-the entire range must appear in `$REVIEW_CONFIG/context/diff.patch` for GitHub to attach the comment.
+the entire range must appear in `$REVIEW_CONFIG/context/diff.patch`.
 Use `RIGHT` for added or context lines and `LEFT` for deleted lines. Verify every path, line number,
 and side before returning the result. When a finding has a clear, localized fix, include a GitHub
 `suggestion` block in its body that replaces the exact cited `RIGHT`-side line range. If the plugin
