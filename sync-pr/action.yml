@@ -1,0 +1,121 @@
+name: Sync pull request
+description: Keep a pull request up to date with staged changes.
+
+inputs:
+  branch:
+    description: Branch reserved for this sync.
+    required: true
+  title:
+    description: Commit message and title for a new pull request.
+    required: true
+  body:
+    description: Description for a new pull request.
+    default: ""
+  labels:
+    description: Comma-separated labels to apply to a new pull request.
+    default: ""
+  draft:
+    description: Open new pull requests as drafts.
+    default: "false"
+  overwrite:
+    description: Replace the branch even if it has manual changes or no open PR.
+    default: "false"
+  token:
+    description: "Token with contents: write and pull-requests: write permissions."
+    default: ${{ github.token }}
+  bot-name:
+    description: Git name for the sync commit.
+    default: "github-actions[bot]"
+  bot-email:
+    description: Git email used to create and recognize sync commits.
+    default: "41898282+github-actions[bot]@users.noreply.github.com"
+
+outputs:
+  pull-request-url:
+    description: URL of the open pull request, or empty if none remains.
+    value: ${{ steps.sync.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Sync pull request
+      id: sync
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        BASE: ${{ github.event.repository.default_branch }}
+        BRANCH: ${{ inputs.branch }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        LABELS: ${{ inputs.labels }}
+        DRAFT: ${{ inputs.draft }}
+        OVERWRITE: ${{ inputs.overwrite }}
+        GH_TOKEN: ${{ inputs.token }}
+        BOT_NAME: ${{ inputs.bot-name }}
+        BOT_EMAIL: ${{ inputs.bot-email }}
+      run: |
+        git check-ref-format --branch "$BRANCH" >/dev/null
+        if [[ "$BRANCH" == "$BASE" ]]; then
+          echo "::error::Choose a sync branch other than the default branch."
+          exit 1
+        fi
+
+        git_with_token() {
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"
+        }
+
+        report_pr() {
+          echo "$1"
+          echo "url=$1" >> "$GITHUB_OUTPUT"
+        }
+
+        # The head filter only specifies the owner and branch, so exclude forks.
+        pull_request=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+          -f "base=$BASE" -f "head=$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+          --jq '.[] | select(.head.repo.id == .base.repo.id) | [.head.sha, .html_url] | @tsv')
+        read -r head_sha url <<< "$pull_request"
+
+        if [[ "$OVERWRITE" != true && -n "$head_sha" ]]; then
+          git_with_token fetch --depth=1 --no-tags origin "$head_sha"
+
+          # Check the author too, since the bot can rebase a maintainer's fix.
+          author_email=$(git log -1 --format=%ae "$head_sha")
+          committer_email=$(git log -1 --format=%ce "$head_sha")
+          if [[ "$author_email" != "$BOT_EMAIL" || "$committer_email" != "$BOT_EMAIL" ]]; then
+            echo "Leaving the maintainer's changes in place."
+            report_pr "$url"
+            exit 0
+          fi
+        fi
+
+        # Protect updates and deletions from concurrent pushes. With no open
+        # PR, the empty SHA requires the branch to be absent.
+        ref="refs/heads/$BRANCH"
+        push_flag="--force-with-lease=$ref:$head_sha"
+
+        # Deleting the branch closes the PR when the default branch is up to date.
+        if git diff --cached --quiet HEAD; then
+          if [[ -n "$head_sha" ]]; then
+            git_with_token push "$push_flag" --delete origin "$ref"
+          fi
+          exit 0
+        fi
+
+        if [[ "$OVERWRITE" == true ]]; then
+          # Release reruns replace the branch even if PR creation previously failed.
+          push_flag=--force
+        elif [[ -n "$head_sha" ]] && git diff --cached --quiet "$head_sha"; then
+          # Avoid restarting CI when the PR already has the same contents.
+          report_pr "$url"
+          exit 0
+        fi
+
+        git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit -m "$TITLE"
+        git_with_token push "$push_flag" origin "HEAD:$ref"
+
+        if [[ -z "$url" ]]; then
+          # gh treats an empty --label as an empty list.
+          url=$(gh pr create --base "$BASE" --head "$BRANCH" \
+            --title "$TITLE" --body "$BODY" --draft="$DRAFT" --label "$LABELS")
+        fi
+        report_pr "$url"

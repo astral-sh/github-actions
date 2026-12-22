@@ -1,8 +1,9 @@
 # Create release pull request
 
-Commit prepared changes on `release/<version>` and open a pull request against
-the default branch. A rerun from a fresh checkout force-updates the branch and
-reuses its same-repository pull request, preserving the title and description.
+Validate and stage prepared release files, then call [sync-pr](../sync-pr/)
+with `overwrite: true`. A rerun from a fresh checkout force-updates
+`release/<version>` and reuses its open pull request against the default
+branch, preserving the title and description.
 
 The caller needs Bash, Git, and the GitHub CLI. Check out the repository at the
 workspace root with full history and tags, install the project's tools, and

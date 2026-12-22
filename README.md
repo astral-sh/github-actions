@@ -19,6 +19,7 @@ Shared GitHub Actions for Astral projects.
   latest release notes.
 - [Create release pull request](create-release-pr/): commit prepared release files
   and create or update a pull request.
+- [Sync pull request](sync-pr/): keep a pull request up to date with staged changes.
 - [Publish docs](publish-docs/): propose a built project site in `astral-sh/docs`.
 - [Publish versions](publish-versions/): update `astral-sh/versions` from a
   cargo-dist plan or prepared NDJSON.
