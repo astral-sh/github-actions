@@ -30,7 +30,9 @@ jobs:
 
 Reserve `branch` for this sync. The action uses `title` as the commit message
 and the initial PR title. Set `body` or `draft: true` to customize new PRs.
-Reruns preserve edits to the PR title, body, and draft status.
+The optional `labels` input takes a comma-separated list of existing labels,
+such as `automated-pr,documentation`.
+Reruns preserve edits to the PR title, body, labels, and draft status.
 The `pull-request-url` output gives the URL of the new or existing PR.
 It is empty if no PR remains open.
 

@@ -40,8 +40,6 @@ runs:
     - name: "Stage release files"
       shell: bash
       working-directory: ${{ github.workspace }}
-      env:
-        VERSION: ${{ inputs.version }}
       run: |
         git add --update
         if git diff --cached --quiet; then
@@ -49,7 +47,6 @@ runs:
           exit 1
         fi
         git diff --cached --check
-        git switch -c "release/${VERSION}"
 
     - name: "Create or update pull request"
       id: pull-request

@@ -11,6 +11,9 @@ inputs:
   body:
     description: Description for a new pull request.
     default: ""
+  labels:
+    description: Comma-separated labels to apply to a new pull request.
+    default: ""
   draft:
     description: Open new pull requests as drafts.
     default: "false"
@@ -44,6 +47,7 @@ runs:
         BRANCH: ${{ inputs.branch }}
         TITLE: ${{ inputs.title }}
         BODY: ${{ inputs.body }}
+        LABELS: ${{ inputs.labels }}
         DRAFT: ${{ inputs.draft }}
         OVERWRITE: ${{ inputs.overwrite }}
         GH_TOKEN: ${{ inputs.token }}
@@ -110,7 +114,8 @@ runs:
         git_with_token push "$push_flag" origin "HEAD:$ref"
 
         if [[ -z "$url" ]]; then
+          # gh treats an empty --label as an empty list.
           url=$(gh pr create --base "$BASE" --head "$BRANCH" \
-            --title "$TITLE" --body "$BODY" --draft="$DRAFT")
+            --title "$TITLE" --body "$BODY" --draft="$DRAFT" --label "$LABELS")
         fi
         report_pr "$url"
