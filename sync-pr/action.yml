@@ -1,0 +1,94 @@
+name: Sync pull request
+description: Keep a pull request up to date with staged changes.
+
+inputs:
+  branch:
+    description: Branch reserved for this sync.
+    required: true
+  title:
+    description: Commit message and title for a new pull request.
+    required: true
+  body:
+    description: Description for a new pull request.
+    default: ""
+  draft:
+    description: Open new pull requests as drafts.
+    default: "false"
+  token:
+    description: "Token with contents: write and pull-requests: write permissions."
+    default: ${{ github.token }}
+  bot-name:
+    description: Git name for the sync commit.
+    default: "github-actions[bot]"
+  bot-email:
+    description: Git email used to create and recognize sync commits.
+    default: "41898282+github-actions[bot]@users.noreply.github.com"
+
+runs:
+  using: composite
+  steps:
+    - name: Sync pull request
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        BASE: ${{ github.event.repository.default_branch }}
+        BRANCH: ${{ inputs.branch }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        DRAFT: ${{ inputs.draft }}
+        GH_TOKEN: ${{ inputs.token }}
+        BOT_NAME: ${{ inputs.bot-name }}
+        BOT_EMAIL: ${{ inputs.bot-email }}
+      run: |
+        git check-ref-format --branch "$BRANCH" >/dev/null
+        if [[ "$BRANCH" == "$BASE" ]]; then
+          echo "::error::Choose a sync branch other than the default branch."
+          exit 1
+        fi
+
+        git_with_token() {
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' "$@"
+        }
+
+        # The head filter only specifies the owner and branch, so exclude forks.
+        head_sha=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+          -f "base=$BASE" -f "head=$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+          --jq '.[] | select(.head.repo.id == .base.repo.id) | .head.sha')
+
+        if [[ -n "$head_sha" ]]; then
+          git_with_token fetch --depth=1 --no-tags origin "$head_sha"
+
+          # Check the author too, since the bot can rebase a maintainer's fix.
+          author_email=$(git log -1 --format=%ae "$head_sha")
+          committer_email=$(git log -1 --format=%ce "$head_sha")
+          if [[ "$author_email" != "$BOT_EMAIL" || "$committer_email" != "$BOT_EMAIL" ]]; then
+            echo "Leaving the maintainer's changes in place."
+            exit 0
+          fi
+        fi
+
+        # Protect both updates and deletions from concurrent pushes.
+        # An empty SHA requires the branch to be absent.
+        ref="refs/heads/$BRANCH"
+        lease="$ref:$head_sha"
+
+        # Deleting the branch closes the PR when the default branch is up to date.
+        if git diff --cached --quiet HEAD; then
+          if [[ -n "$head_sha" ]]; then
+            git_with_token push --force-with-lease="$lease" --delete origin "$ref"
+          fi
+          exit 0
+        fi
+
+        # Avoid restarting CI when the PR already has the same contents.
+        if [[ -n "$head_sha" ]] && git diff --cached --quiet "$head_sha"; then
+          exit 0
+        fi
+
+        git -c user.name="$BOT_NAME" -c user.email="$BOT_EMAIL" commit -m "$TITLE"
+        git_with_token push --force-with-lease="$lease" origin "HEAD:$ref"
+
+        if [[ -z "$head_sha" ]]; then
+          gh pr create --base "$BASE" --head "$BRANCH" \
+            --title "$TITLE" --body "$BODY" --draft="$DRAFT"
+        fi

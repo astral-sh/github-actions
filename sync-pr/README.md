@@ -1,0 +1,51 @@
+# Sync pull request
+
+Keep one pull request open for generated changes to the default branch.
+Check out the default branch at the workspace root and stage the files the
+action should commit. A shallow checkout is enough.
+
+```yaml
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: sync-checksums
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - run: ./scripts/update-checksums.sh
+      - run: git add -- checksums.json
+
+      - uses: astral-sh/github-actions/sync-pr@<commit-sha>
+        with:
+          branch: sync-checksums
+          title: Update checksums
+```
+
+Reserve `branch` for this sync. The action uses `title` as the commit message
+and the initial PR title. Set `body` or `draft: true` to customize new PRs.
+Reruns preserve edits to the PR title, body, and draft status.
+
+The action defaults to `github.token` and commits as `github-actions[bot]`.
+The token needs write access to contents and pull requests. To use another
+bot, pass its `token`, `bot-name`, and `bot-email`.
+
+## Reruns
+
+- If there are no staged changes against the default branch, the action
+  deletes the sync branch to close the obsolete PR.
+- If the staged tree matches the open PR, the action leaves it alone.
+- Otherwise, the action replaces the sync commit with the staged changes.
+
+The action only updates or deletes a branch with an open PR from the same
+repository. It checks that the bot authored and committed the tip and that
+the branch still points to that commit when pushing.
+
+If the first push succeeds but PR creation fails, open a PR from the sync
+branch or delete the branch before rerunning.
