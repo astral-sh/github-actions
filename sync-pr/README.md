@@ -31,6 +31,8 @@ jobs:
 Reserve `branch` for this sync. The action uses `title` as the commit message
 and the initial PR title. Set `body` or `draft: true` to customize new PRs.
 Reruns preserve edits to the PR title, body, and draft status.
+The `pull-request-url` output gives the URL of the new or existing PR.
+It is empty if no PR remains open.
 
 The action defaults to `github.token` and commits as `github-actions[bot]`.
 The token needs write access to contents and pull requests. To use another
@@ -43,9 +45,13 @@ bot, pass its `token`, `bot-name`, and `bot-email`.
 - If the staged tree matches the open PR, the action leaves it alone.
 - Otherwise, the action replaces the sync commit with the staged changes.
 
-The action only updates or deletes a branch with an open PR from the same
-repository. It checks that the bot authored and committed the tip and that
-the branch still points to that commit when pushing.
+By default, the action only updates or deletes a branch with an open PR from
+the same repository. It checks that the bot authored and committed the tip
+and that the branch still points to that commit when pushing. If the first
+push succeeds but PR creation fails, open a PR from the sync branch or
+delete the branch before rerunning.
 
-If the first push succeeds but PR creation fails, open a PR from the sync
-branch or delete the branch before rerunning.
+Set `overwrite: true` only for branches the workflow can replace on every run.
+With staged changes, the action force-pushes even if the branch has manual
+commits, the same contents, or no open PR. With no staged changes, it can
+delete the branch of an open PR even if someone edited it.

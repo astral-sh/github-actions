@@ -15,7 +15,7 @@ inputs:
 outputs:
   pull-request-url:
     description: "URL of the created or updated release pull request."
-    value: ${{ steps.pull-request.outputs.url }}
+    value: ${{ steps.pull-request.outputs.pull-request-url }}
 
 runs:
   using: "composite"
@@ -37,7 +37,7 @@ runs:
           exit 1
         fi
 
-    - name: "Commit release files"
+    - name: "Stage release files"
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
@@ -50,41 +50,12 @@ runs:
         fi
         git diff --cached --check
         git switch -c "release/${VERSION}"
-        git -c user.name="github-actions[bot]" \
-          -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-          commit -m "Release ${VERSION}"
 
     - name: "Create or update pull request"
       id: pull-request
-      shell: bash
-      working-directory: ${{ github.workspace }}
-      env:
-        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        GH_TOKEN: ${{ inputs.token }}
-        VERSION: ${{ inputs.version }}
-      run: |
-        branch="release/${VERSION}"
-        git push --force \
-          "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-          "HEAD:refs/heads/${branch}"
-
-        pull_request="$(
-          gh pr list \
-            --repo "$GITHUB_REPOSITORY" \
-            --base "$DEFAULT_BRANCH" \
-            --head "$branch" \
-            --state open \
-            --json url,isCrossRepository \
-            --jq 'map(select(.isCrossRepository == false))[0].url // empty'
-        )"
-        if [[ -z "$pull_request" ]]; then
-          pull_request="$(
-            gh pr create \
-              --repo "$GITHUB_REPOSITORY" \
-              --base "$DEFAULT_BRANCH" \
-              --head "$branch" \
-              --fill-first
-          )"
-        fi
-        printf '%s\n' "$pull_request"
-        printf 'url=%s\n' "$pull_request" >> "$GITHUB_OUTPUT"
+      uses: $/sync-pr
+      with:
+        token: ${{ inputs.token }}
+        branch: release/${{ inputs.version }}
+        title: Release ${{ inputs.version }}
+        overwrite: true
